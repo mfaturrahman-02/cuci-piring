@@ -1,0 +1,768 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1_h2yge"]
+[ext_resource type="Texture2D" path="res://assets/sink_bg.jpg" id="2_1bvp3"]
+[ext_resource type="Texture2D" path="res://assets/plate_dirty.png" id="3_lquwl"]
+[ext_resource type="Texture2D" path="res://assets/soap_bottle.png" id="4_soap"]
+[ext_resource type="Texture2D" path="res://assets/sponge_holder.png" id="5_holder"]
+[ext_resource type="Texture2D" path="res://assets/dish_rack.png" id="6_rack"]
+[ext_resource type="Texture2D" path="res://assets/plate_clean_rack.png" id="7_rackplate"]
+[ext_resource type="Texture2D" path="res://assets/sponge.png" id="8_sponge"]
+[ext_resource type="AudioStream" path="res://assets/audio/bgm_cuci_piring.mp3" id="9_bgm"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx_scrub.mp3" id="10_scrub"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx_rinse.mp3" id="11_rinse"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx_clean.mp3" id="12_clean"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx_new_plate.mp3" id="13_newplate"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7mycd"]
+content_margin_left = 24.0
+content_margin_top = 6.0
+content_margin_right = 24.0
+content_margin_bottom = 6.0
+bg_color = Color(0.23921569, 0.22352941, 0.18039216, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0, 0, 0, 0.25)
+shadow_size = 4
+shadow_offset = Vector2(0, 3)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_272bh"]
+content_margin_left = 16.0
+content_margin_top = 3.0
+content_margin_right = 16.0
+content_margin_bottom = 3.0
+bg_color = Color(0.9607843, 0.9372549, 0.8784314, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0, 0, 0, 0.18)
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5vw27"]
+bg_color = Color(0.9607843, 0.9372549, 0.8784314, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0, 0, 0, 0.18)
+shadow_size = 3
+shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kek77"]
+bg_color = Color(0.36862746, 0.77254903, 0.83137256, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_audio_normal"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.9607843, 0.9372549, 0.8784314, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0, 0, 0, 0.18)
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_audio_hover"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(1, 0.9764706, 0.9254902, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0, 0, 0, 0.18)
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_audio_pressed"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.8509804, 0.8235294, 0.7529412, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0, 0, 0, 0.18)
+shadow_size = 2
+shadow_offset = Vector2(0, 1)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_audio_focus"]
+
+[node name="Main" type="Control"]
+clip_contents = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_h2yge")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_1bvp3")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="SoapBottle" type="TextureButton" parent="."]
+layout_mode = 0
+offset_left = 68.0
+offset_top = 74.0
+offset_right = 204.0
+offset_bottom = 288.0
+pivot_offset = Vector2(68, 208)
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("4_soap")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="DirtyPiles" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="DirtyLeftBack" type="Control" parent="DirtyPiles"]
+anchors_preset = 0
+offset_left = -38.0
+offset_top = 372.0
+offset_right = 188.0
+offset_bottom = 668.0
+pivot_offset = Vector2(113, 210)
+mouse_filter = 2
+
+[node name="Shadow" type="TextureRect" parent="DirtyPiles/DirtyLeftBack"]
+modulate = Color(0.12, 0.1, 0.08, 0.24)
+layout_mode = 0
+offset_left = 6.0
+offset_top = 158.0
+offset_right = 218.0
+offset_bottom = 286.0
+pivot_offset = Vector2(106, 64)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+
+[node name="Plate1" type="TextureRect" parent="DirtyPiles/DirtyLeftBack"]
+modulate = Color(0.74, 0.71, 0.67, 1)
+layout_mode = 0
+offset_left = 10.0
+offset_top = 148.0
+offset_right = 216.0
+offset_bottom = 274.0
+rotation = -0.17453292
+pivot_offset = Vector2(103, 63)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+
+[node name="Plate2" type="TextureRect" parent="DirtyPiles/DirtyLeftBack"]
+modulate = Color(0.8, 0.77, 0.73, 1)
+layout_mode = 0
+offset_left = -2.0
+offset_top = 124.0
+offset_right = 204.0
+offset_bottom = 250.0
+rotation = 0.20943952
+pivot_offset = Vector2(103, 63)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+flip_h = true
+
+[node name="Plate3" type="TextureRect" parent="DirtyPiles/DirtyLeftBack"]
+modulate = Color(0.85, 0.83, 0.79, 1)
+layout_mode = 0
+offset_left = 22.0
+offset_top = 102.0
+offset_right = 228.0
+offset_bottom = 228.0
+rotation = -0.13962634
+pivot_offset = Vector2(103, 63)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+flip_v = true
+
+[node name="Plate4" type="TextureRect" parent="DirtyPiles/DirtyLeftBack"]
+modulate = Color(0.9, 0.88, 0.85, 1)
+layout_mode = 0
+offset_left = 0.0
+offset_top = 80.0
+offset_right = 206.0
+offset_bottom = 206.0
+rotation = 0.15707964
+pivot_offset = Vector2(103, 63)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+flip_h = true
+flip_v = true
+
+[node name="Plate5" type="TextureRect" parent="DirtyPiles/DirtyLeftBack"]
+modulate = Color(0.95, 0.94, 0.92, 1)
+layout_mode = 0
+offset_left = 20.0
+offset_top = 56.0
+offset_right = 226.0
+offset_bottom = 182.0
+rotation = -0.19198622
+pivot_offset = Vector2(103, 63)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+
+[node name="Plate6" type="TextureRect" parent="DirtyPiles/DirtyLeftBack"]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 34.0
+offset_right = 210.0
+offset_bottom = 160.0
+rotation = 0.12217305
+pivot_offset = Vector2(103, 63)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+flip_h = true
+
+[node name="DirtyLeftFront" type="Control" parent="DirtyPiles"]
+anchors_preset = 0
+offset_left = 26.0
+offset_top = 514.0
+offset_right = 240.0
+offset_bottom = 748.0
+pivot_offset = Vector2(107, 150)
+mouse_filter = 2
+
+[node name="Shadow" type="TextureRect" parent="DirtyPiles/DirtyLeftFront"]
+modulate = Color(0.12, 0.1, 0.08, 0.24)
+layout_mode = 0
+offset_left = 6.0
+offset_top = 98.0
+offset_right = 208.0
+offset_bottom = 222.0
+pivot_offset = Vector2(101, 62)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+
+[node name="Plate1" type="TextureRect" parent="DirtyPiles/DirtyLeftFront"]
+modulate = Color(0.78, 0.75, 0.71, 1)
+layout_mode = 0
+offset_left = 14.0
+offset_top = 86.0
+offset_right = 210.0
+offset_bottom = 206.0
+rotation = 0.17453292
+pivot_offset = Vector2(98, 60)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+flip_v = true
+
+[node name="Plate2" type="TextureRect" parent="DirtyPiles/DirtyLeftFront"]
+modulate = Color(0.86, 0.84, 0.8, 1)
+layout_mode = 0
+offset_left = -4.0
+offset_top = 64.0
+offset_right = 192.0
+offset_bottom = 184.0
+rotation = -0.19198622
+pivot_offset = Vector2(98, 60)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+flip_h = true
+
+[node name="Plate3" type="TextureRect" parent="DirtyPiles/DirtyLeftFront"]
+modulate = Color(0.93, 0.91, 0.89, 1)
+layout_mode = 0
+offset_left = 18.0
+offset_top = 42.0
+offset_right = 214.0
+offset_bottom = 162.0
+rotation = 0.13962634
+pivot_offset = Vector2(98, 60)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+
+[node name="Plate4" type="TextureRect" parent="DirtyPiles/DirtyLeftFront"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 20.0
+offset_right = 198.0
+offset_bottom = 140.0
+rotation = -0.10471976
+pivot_offset = Vector2(98, 60)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+flip_h = true
+flip_v = true
+
+[node name="DirtyRightBottom" type="Control" parent="DirtyPiles"]
+anchors_preset = 0
+offset_left = 1062.0
+offset_top = 462.0
+offset_right = 1296.0
+offset_bottom = 730.0
+pivot_offset = Vector2(117, 180)
+mouse_filter = 2
+
+[node name="Shadow" type="TextureRect" parent="DirtyPiles/DirtyRightBottom"]
+modulate = Color(0.12, 0.1, 0.08, 0.24)
+layout_mode = 0
+offset_left = 12.0
+offset_top = 126.0
+offset_right = 222.0
+offset_bottom = 256.0
+pivot_offset = Vector2(105, 65)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+
+[node name="Plate1" type="TextureRect" parent="DirtyPiles/DirtyRightBottom"]
+modulate = Color(0.76, 0.73, 0.69, 1)
+layout_mode = 0
+offset_left = 18.0
+offset_top = 114.0
+offset_right = 222.0
+offset_bottom = 240.0
+rotation = -0.15707964
+pivot_offset = Vector2(102, 63)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+flip_h = true
+
+[node name="Plate2" type="TextureRect" parent="DirtyPiles/DirtyRightBottom"]
+modulate = Color(0.84, 0.82, 0.78, 1)
+layout_mode = 0
+offset_left = 2.0
+offset_top = 92.0
+offset_right = 206.0
+offset_bottom = 218.0
+rotation = 0.20943952
+pivot_offset = Vector2(102, 63)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+
+[node name="Plate3" type="TextureRect" parent="DirtyPiles/DirtyRightBottom"]
+modulate = Color(0.92, 0.9, 0.88, 1)
+layout_mode = 0
+offset_left = 24.0
+offset_top = 70.0
+offset_right = 228.0
+offset_bottom = 196.0
+rotation = -0.13962634
+pivot_offset = Vector2(102, 63)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+flip_v = true
+
+[node name="Plate4" type="TextureRect" parent="DirtyPiles/DirtyRightBottom"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 48.0
+offset_right = 212.0
+offset_bottom = 174.0
+rotation = 0.12217305
+pivot_offset = Vector2(102, 63)
+mouse_filter = 2
+texture = ExtResource("3_lquwl")
+expand_mode = 1
+flip_h = true
+flip_v = true
+
+[node name="SpongeHolder" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 290.0
+offset_right = 190.0
+offset_bottom = 410.0
+mouse_filter = 2
+texture = ExtResource("5_holder")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DishRack" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 944.0
+offset_top = 148.0
+offset_right = 1276.0
+offset_bottom = 418.0
+pivot_offset = Vector2(166, 195)
+mouse_filter = 2
+texture = ExtResource("6_rack")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RackPlates" type="Control" parent="DishRack"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PlateSlot0" type="TextureRect" parent="DishRack/RackPlates"]
+visible = false
+layout_mode = 0
+offset_left = 130.0
+offset_top = 18.0
+offset_right = 232.0
+offset_bottom = 138.0
+pivot_offset = Vector2(51, 60)
+mouse_filter = 2
+texture = ExtResource("7_rackplate")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PlateSlot1" type="TextureRect" parent="DishRack/RackPlates"]
+visible = false
+layout_mode = 0
+offset_left = 111.0
+offset_top = 28.0
+offset_right = 213.0
+offset_bottom = 148.0
+pivot_offset = Vector2(51, 60)
+mouse_filter = 2
+texture = ExtResource("7_rackplate")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PlateSlot2" type="TextureRect" parent="DishRack/RackPlates"]
+visible = false
+layout_mode = 0
+offset_left = 92.0
+offset_top = 38.0
+offset_right = 194.0
+offset_bottom = 158.0
+pivot_offset = Vector2(51, 60)
+mouse_filter = 2
+texture = ExtResource("7_rackplate")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PlateSlot3" type="TextureRect" parent="DishRack/RackPlates"]
+visible = false
+layout_mode = 0
+offset_left = 73.0
+offset_top = 48.0
+offset_right = 175.0
+offset_bottom = 168.0
+pivot_offset = Vector2(51, 60)
+mouse_filter = 2
+texture = ExtResource("7_rackplate")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PlateSlot4" type="TextureRect" parent="DishRack/RackPlates"]
+visible = false
+layout_mode = 0
+offset_left = 54.0
+offset_top = 58.0
+offset_right = 156.0
+offset_bottom = 178.0
+pivot_offset = Vector2(51, 60)
+mouse_filter = 2
+texture = ExtResource("7_rackplate")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PlateSlot5" type="TextureRect" parent="DishRack/RackPlates"]
+visible = false
+layout_mode = 0
+offset_left = 35.0
+offset_top = 68.0
+offset_right = 137.0
+offset_bottom = 188.0
+pivot_offset = Vector2(51, 60)
+mouse_filter = 2
+texture = ExtResource("7_rackplate")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ScoreLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -160.0
+offset_top = 30.0
+offset_right = 160.0
+offset_bottom = 82.0
+grow_horizontal = 2
+pivot_offset = Vector2(160, 26)
+theme_override_colors/font_color = Color(1, 0.99215686, 0.9607843, 1)
+theme_override_colors/font_outline_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxFlat_7mycd")
+text = "Piring bersih: 0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PlateButton" type="TextureButton" parent="."]
+custom_minimum_size = Vector2(296, 296)
+layout_mode = 0
+offset_left = 548.0
+offset_top = 294.0
+offset_right = 844.0
+offset_bottom = 590.0
+pivot_offset = Vector2(148, 148)
+texture_normal = ExtResource("3_lquwl")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="BottomHUD" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -210.0
+offset_top = -56.0
+offset_right = 210.0
+offset_bottom = -2.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 2
+
+[node name="StatusLabel" type="Label" parent="BottomHUD"]
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_outline_color = Color(1, 0.99215686, 0.9607843, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_272bh")
+text = "Piring Kotor — Klik untuk gosok!"
+horizontal_alignment = 1
+
+[node name="DirtBar" type="ProgressBar" parent="BottomHUD"]
+custom_minimum_size = Vector2(300, 18)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_5vw27")
+theme_override_styles/fill = SubResource("StyleBoxFlat_kek77")
+max_value = 5.0
+show_percentage = false
+
+[node name="AudioControls" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -310.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 60.0
+grow_horizontal = 0
+theme_override_constants/separation = 8
+
+[node name="MenuButton" type="Button" parent="AudioControls"]
+custom_minimum_size = Vector2(74, 36)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.2901961, 0.27450982, 0.23921569, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_focus_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_audio_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_audio_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_audio_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_audio_focus")
+text = "MENU"
+
+[node name="BgmButton" type="Button" parent="AudioControls"]
+custom_minimum_size = Vector2(100, 36)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.2901961, 0.27450982, 0.23921569, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.2901961, 0.27450982, 0.23921569, 1)
+theme_override_colors/font_focus_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_audio_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_audio_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_audio_pressed")
+theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_audio_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_audio_focus")
+toggle_mode = true
+text = "BGM: ON"
+
+[node name="SfxButton" type="Button" parent="AudioControls"]
+custom_minimum_size = Vector2(96, 36)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.2901961, 0.27450982, 0.23921569, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.2901961, 0.27450982, 0.23921569, 1)
+theme_override_colors/font_focus_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_audio_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_audio_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_audio_pressed")
+theme_override_styles/hover_pressed = SubResource("StyleBoxFlat_audio_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_audio_focus")
+toggle_mode = true
+text = "SFX: ON"
+
+[node name="FxLayer" type="Node2D" parent="."]
+
+[node name="AmbientBubbles" type="CPUParticles2D" parent="FxLayer"]
+position = Vector2(410, 515)
+amount = 8
+lifetime = 2.0
+emission_shape = 3
+emission_rect_extents = Vector2(36, 12)
+direction = Vector2(0, -1)
+spread = 28.0
+gravity = Vector2(0, -12)
+initial_velocity_min = 12.0
+initial_velocity_max = 28.0
+scale_amount_min = 0.45
+scale_amount_max = 0.95
+
+[node name="BubbleParticles" type="CPUParticles2D" parent="FxLayer"]
+emitting = false
+amount = 9
+lifetime = 0.55
+one_shot = true
+explosiveness = 0.85
+direction = Vector2(0, -1)
+spread = 150.0
+gravity = Vector2(0, -40)
+initial_velocity_min = 45.0
+initial_velocity_max = 115.0
+scale_amount_min = 0.55
+scale_amount_max = 1.15
+
+[node name="WaterSplashParticles" type="CPUParticles2D" parent="FxLayer"]
+emitting = false
+amount = 10
+lifetime = 0.45
+one_shot = true
+explosiveness = 0.9
+direction = Vector2(0, -1)
+spread = 135.0
+gravity = Vector2(0, 340)
+initial_velocity_min = 75.0
+initial_velocity_max = 165.0
+scale_amount_min = 0.55
+scale_amount_max = 1.0
+
+[node name="SparkleParticles" type="CPUParticles2D" parent="FxLayer"]
+emitting = false
+amount = 14
+lifetime = 0.65
+one_shot = true
+explosiveness = 0.9
+spread = 180.0
+gravity = Vector2(0, 20)
+initial_velocity_min = 65.0
+initial_velocity_max = 170.0
+scale_amount_min = 0.65
+scale_amount_max = 1.25
+
+[node name="SpongeCursor" type="TextureRect" parent="."]
+visible = false
+layout_mode = 0
+offset_right = 112.0
+offset_bottom = 92.0
+pivot_offset = Vector2(56, 46)
+mouse_filter = 2
+texture = ExtResource("8_sponge")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Audio" type="Node" parent="."]
+
+[node name="BgmPlayer" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("9_bgm")
+volume_db = -14.0
+
+[node name="SfxScrub" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("10_scrub")
+volume_db = -14.0
+
+[node name="SfxRinse" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("11_rinse")
+volume_db = -13.0
+
+[node name="SfxClean" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("12_clean")
+volume_db = -10.0
+
+[node name="SfxNewPlate" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("13_newplate")
+volume_db = -12.0

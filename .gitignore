@@ -1,0 +1,13 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Raw uncompressed audio backups (ignored by Godot via .gdignore)
+raw_audio/
+
+# Note: build/web/ and export_presets.cfg are intentionally tracked for GitHub Pages
+
+# OS and temporary files
+.DS_Store
+Thumbs.db
+*.tmp

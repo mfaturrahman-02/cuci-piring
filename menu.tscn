@@ -1,0 +1,112 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://menu.gd" id="1_menugd"]
+[ext_resource type="Texture2D" path="res://assets/bg_menu.jpg" id="2_bgmenu"]
+[ext_resource type="Texture2D" path="res://assets/logo_cuci_piring.png" id="3_logo"]
+[ext_resource type="Texture2D" path="res://assets/btn_mulai.png" id="4_mulai"]
+[ext_resource type="Texture2D" path="res://assets/btn_keluar.png" id="5_keluar"]
+[ext_resource type="AudioStream" path="res://assets/audio/bgm_cuci_piring.mp3" id="6_bgm"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx_new_plate.mp3" id="7_click"]
+
+[node name="Menu" type="Control"]
+clip_contents = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menugd")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_bgmenu")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="AmbientBubbles" type="CPUParticles2D" parent="."]
+position = Vector2(640, 565)
+amount = 14
+lifetime = 2.6
+emission_shape = 3
+emission_rect_extents = Vector2(280, 45)
+direction = Vector2(0, -1)
+spread = 32.0
+gravity = Vector2(0, -14)
+initial_velocity_min = 14.0
+initial_velocity_max = 32.0
+scale_amount_min = 0.55
+scale_amount_max = 1.25
+
+[node name="Logo" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -270.0
+offset_top = 18.0
+offset_right = 270.0
+offset_bottom = 354.0
+grow_horizontal = 2
+pivot_offset = Vector2(270, 168)
+mouse_filter = 2
+texture = ExtResource("3_logo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MenuButtons" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -140.0
+offset_top = 374.0
+offset_right = 140.0
+offset_bottom = 610.0
+grow_horizontal = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="StartButton" type="TextureButton" parent="MenuButtons"]
+custom_minimum_size = Vector2(260, 118)
+layout_mode = 2
+size_flags_horizontal = 4
+pivot_offset = Vector2(130, 59)
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("4_mulai")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="QuitButton" type="TextureButton" parent="MenuButtons"]
+custom_minimum_size = Vector2(226, 96)
+layout_mode = 2
+size_flags_horizontal = 4
+pivot_offset = Vector2(113, 48)
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("5_keluar")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="FadeOverlay" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.96, 0.94, 0.88, 0)
+
+[node name="BgmPlayer" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("6_bgm")
+volume_db = -14.0
+
+[node name="ClickSfx" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("7_click")
+volume_db = -12.0
