@@ -1,6 +1,24 @@
 extends Control
 
-# Referensi node utama meja wastafel, rak, dan HUD
+# Tipe piring bervariasi agar ritme permainan segar
+enum PlateType {
+	NORMAL, # ~40%: langsung gosok cepat -> bilas -> rak
+	SCRAPS, # ~35%: buang 2 sisa makanan -> gosok cepat -> bilas -> rak
+	GREASY  # ~25%: celup & klik cepat rendam minyak -> gosok cepat -> bilas -> rak
+}
+
+# Tahap-tahap simulasi cuci piring interaktif (Sweet Spot)
+enum WashPhase {
+	PREP_SOAP,    # 1x di awal sesi: klik SoapBottle untuk mengisi air sabun
+	SCRAPE_TRASH, # Drag 2 sisa makanan besar dari piring ke TrashBin
+	SOAK,         # Piring berminyak: klik untuk celup lalu klik cepat agar cepat luntur
+	SCRUB,        # Klik cepat piring untuk menggosok (kotoran rontok + busa naik)
+	RINSE,        # Drag piring ke bawah aliran keran kiri untuk membilas busa
+	PLACE_RACK,   # Drag piring bersih ke DishRack kanan (rak penuh -> DRY_RACK)
+	DRY_RACK      # Klimaks 6 piring di rak: seret & usap DishTowel untuk mengilapkan semua
+}
+
+# Referensi node utama meja wastafel, rak, dan HUD (seluruh tata letak lama dipertahankan)
 @onready var soap_bottle: TextureButton = $SoapBottle
 @onready var dirty_piles: Control = $DirtyPiles
 @onready var dish_rack: TextureRect = $DishRack
@@ -11,12 +29,25 @@ extends Control
 @onready var dirt_bar: ProgressBar = $BottomHUD/DirtBar
 @onready var audio_controls: HBoxContainer = $AudioControls
 
+# Referensi node baru untuk mekanik drag, rendam, bilas, dan lap
+@onready var trash_bin: TextureRect = $TrashBin
+@onready var dish_towel: TextureRect = $DishTowel
+@onready var faucet_rinse_zone: Control = $FaucetRinseZone
+@onready var rinse_hint: Panel = $FaucetRinseZone/RinseHint
+@onready var rack_drop_zone: Control = $RackDropZone
+@onready var rack_hint: Panel = $RackDropZone/RackHint
+@onready var food_scraps: Control = $FoodScraps
+@onready var soak_ring: ProgressBar = $SoakRing
+@onready var soak_zone: Control = $SoakZone
+@onready var soak_hint: Panel = $SoakZone/SoakHint
+
 # Referensi layer efek partikel dan kursor spons
 @onready var fx_layer: Node2D = $FxLayer
 @onready var ambient_bubbles: CPUParticles2D = $FxLayer/AmbientBubbles
 @onready var bubble_particles: CPUParticles2D = $FxLayer/BubbleParticles
 @onready var water_splash_particles: CPUParticles2D = $FxLayer/WaterSplashParticles
 @onready var sparkle_particles: CPUParticles2D = $FxLayer/SparkleParticles
+@onready var dirt_particles: CPUParticles2D = $FxLayer/DirtParticles
 @onready var sponge_cursor: TextureRect = $SpongeCursor
 
 # Referensi pemutar audio dan tombol kontrol BGM/SFX
@@ -29,81 +60,130 @@ extends Control
 @onready var bgm_button: Button = $AudioControls/BgmButton
 @onready var sfx_button: Button = $AudioControls/SfxButton
 
-# Preload seluruh aset sprite clip art piring
+# Preload seluruh aset sprite piring
 const TEX_DIRTY: Texture2D = preload("res://assets/plate_dirty.png")
 const TEX_SOAPY: Texture2D = preload("res://assets/plate_soapy.png")
 const TEX_RINSING: Texture2D = preload("res://assets/plate_rinsing.png")
 const TEX_CLEAN: Texture2D = preload("res://assets/plate_clean.png")
 
 const SOAP_COOLDOWN: float = 1.5
+const SOAK_DURATION: float = 1.5
+const SOAK_CLICK_BOOST: float = 0.35
+const SCRUB_CLICKS_NEEDED: int = 5
+const RINSE_DURATION: float = 0.85
+const DRY_DISTANCE_NEEDED: float = 480.0
+const SCRAP_SLOTS: Array[Vector2] = [Vector2(38.0, 56.0), Vector2(150.0, 62.0), Vector2(92.0, 144.0)]
 
-var max_dirt: int = 5
-var current_dirt: int = max_dirt
+# State inti simulasi
+var phase: WashPhase = WashPhase.PREP_SOAP
+var current_plate_type: PlateType = PlateType.SCRAPS
+var last_plate_type: PlateType = PlateType.NORMAL
+var same_type_streak: int = 0
+var soap_ready: bool = false
+var plates_started: int = 0
 var clean_count: int = 0
-var is_resetting: bool = false # Mencegah klik saat jeda piring bersih & transisi
-var sfx_muted: bool = false # Status mute terpisah untuk seluruh SFX
+var is_resetting: bool = false # Mengunci input saat animasi transisi piring / rak
+var sfx_muted: bool = false
 var soap_on_cooldown: bool = false
 
-# Waktu dan posisi dasar untuk animasi mengapung piring
+# Progres tiap fase aktif
+var scrap_nodes: Array[TextureRect] = []
+var scrap_home_pos: Array[Vector2] = []
+var scrap_total_in_plate: int = 0
+var scraps_remaining: int = 0
+var dragged_scrap: TextureRect = null
+var dragged_scrap_idx: int = -1
+var drag_offset: Vector2 = Vector2.ZERO
+
+var soak_submerged: bool = false
+var soak_hover_pos: Vector2 = Vector2.ZERO
+var soak_elapsed: float = 0.0
+var soak_bubble_timer: float = 0.0
+
+var scrub_clicks: int = 0
+
+var is_dragging_plate: bool = false
+var rinse_progress: float = 0.0
+var rinse_splash_timer: float = 0.0
+var rinse_sfx_timer: float = 0.0
+
+var is_dragging_towel: bool = false
+var dry_accum: float = 0.0
+var dry_sparkle_accum: float = 0.0
+var dry_sfx_cd: float = 0.0
+
+# Posisi dasar & animasi mengapung
 var bob_time: float = 0.0
 var plate_base_pos: Vector2 = Vector2.ZERO
+var towel_base_pos: Vector2 = Vector2.ZERO
 var rack_base_rot: float = 0.0
+var trash_base_scale: Vector2 = Vector2.ONE
+var soap_base_scale: Vector2 = Vector2.ONE
+var towel_base_scale: Vector2 = Vector2.ONE
 var mouse_inside_window: bool = false
 
-# Referensi tween aktif agar tidak bertumpuk saat diklik cepat
+# Referensi tween aktif agar tidak bertumpuk
 var bounce_tween: Tween
 var wiggle_tween: Tween
 var sponge_tween: Tween
 var dirt_bar_tween: Tween
 var score_punch_tween: Tween
 var soap_tween: Tween
+var trash_tween: Tween
+var towel_return_tween: Tween
+var plate_return_tween: Tween
 var stack_jiggle_tween: Tween
 var rack_shake_tween: Tween
 var plate_move_tween: Tween
 var restock_tween: Tween
 
 # State 3 tumpukan piring kotor berantakan & 6 slot rak bersih kanan
-var pile_shadows: Dictionary = {} # pile_name -> TextureRect
-var pile_plates: Dictionary = {} # pile_name -> Array[TextureRect]
-var pile_base_rots: Dictionary = {} # pile_name -> float
-var dirty_queue: Array[Dictionary] = [] # urutan ambil bergiliran antar-tumpukan
+var pile_shadows: Dictionary = {}
+var pile_plates: Dictionary = {}
+var pile_base_rots: Dictionary = {}
+var dirty_queue: Array[Dictionary] = []
 var next_dirty_idx: int = 0
 var rack_slots: Array[TextureRect] = []
 var rack_slot_base_pos: Array[Vector2] = []
 var rack_filled_count: int = 0
 
 func _ready() -> void:
-	dirt_bar.max_value = max_dirt
+	dirt_bar.max_value = 100.0
 	dirt_bar.show_percentage = false
+	soak_ring.max_value = SOAK_DURATION
+	soak_ring.show_percentage = false
+
 	plate_base_pos = plate_button.position
 	plate_button.pivot_offset = plate_button.size / 2.0
+	towel_base_pos = dish_towel.position
+	towel_base_scale = dish_towel.scale
+	trash_base_scale = trash_bin.scale
+	soap_base_scale = soap_bottle.scale
 	rack_base_rot = dish_rack.rotation_degrees
 	score_label.pivot_offset = score_label.size / 2.0
 	soap_bottle.pivot_offset = Vector2(soap_bottle.size.x * 0.5, soap_bottle.size.y - 4.0)
 	sponge_cursor.pivot_offset = sponge_cursor.size / 2.0
 
-	# Lepas kursor gambar statis agar spons digerakkan mulus oleh SpongeCursor
 	Input.set_custom_mouse_cursor(null)
 
 	_setup_procedural_particles()
 	_init_dirty_stack()
 	_init_rack_slots()
+	_init_scraps()
 
-	# Hubungkan signal klik piring, botol sabun, menu, dan tombol audio
-	plate_button.pressed.connect(_on_plate_button_pressed)
+	# Hubungkan tombol UI (interaksi piring/sisa makanan/lap ditangani di _input)
 	soap_bottle.pressed.connect(_on_soap_bottle_pressed)
 	menu_button.pressed.connect(_on_menu_button_pressed)
 	bgm_button.toggled.connect(_on_bgm_button_toggled)
 	sfx_button.toggled.connect(_on_sfx_button_toggled)
 
-	# Aktifkan looping pada BGM lalu putar otomatis
 	if bgm_player != null:
 		if bgm_player.stream is AudioStreamMP3:
 			(bgm_player.stream as AudioStreamMP3).loop = true
 		if bgm_player.stream != null and not bgm_player.playing:
 			bgm_player.play()
 
-	_update_ui(true)
+	_enter_prep_soap()
 
 func _exit_tree() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
@@ -116,35 +196,620 @@ func _notification(what: int) -> void:
 		sponge_cursor.visible = false
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
+# --- Pemrosesan Input Drag, Usap, & Geser ---
+
+func _input(event: InputEvent) -> void:
+	if is_resetting:
+		return
+
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed:
+			_handle_mouse_down(mb.position)
+		else:
+			_handle_mouse_up()
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		_handle_mouse_motion(mm.position, mm.relative)
+
+func _handle_mouse_down(pos: Vector2) -> void:
+	# Biarkan tombol HUD dan botol sabun diproses secara normal oleh GUI
+	if audio_controls.get_global_rect().grow(4.0).has_point(pos):
+		return
+	if soap_bottle.get_global_rect().has_point(pos):
+		return
+
+	match phase:
+		WashPhase.SCRAPE_TRASH:
+			for i in range(scrap_nodes.size() - 1, -1, -1):
+				var s := scrap_nodes[i]
+				if s.visible and s.get_global_rect().grow(14.0).has_point(pos):
+					dragged_scrap = s
+					dragged_scrap_idx = i
+					drag_offset = s.global_position - pos
+					s.z_index = 10
+					s.scale = Vector2(1.15, 1.15)
+					return
+		WashPhase.SOAK:
+			if plate_button.get_global_rect().grow(10.0).has_point(pos):
+				if not soak_submerged:
+					_submerge_greasy_plate()
+				else:
+					_boost_soak_click(pos)
+		WashPhase.SCRUB:
+			if plate_button.get_global_rect().grow(12.0).has_point(pos):
+				_do_scrub_click(pos)
+		WashPhase.RINSE, WashPhase.PLACE_RACK:
+			if plate_button.get_global_rect().grow(10.0).has_point(pos):
+				if plate_return_tween and plate_return_tween.is_valid():
+					plate_return_tween.kill()
+				is_dragging_plate = true
+				drag_offset = plate_button.position - pos
+		WashPhase.DRY_RACK:
+			if dish_towel.get_global_rect().grow(18.0).has_point(pos):
+				if towel_return_tween and towel_return_tween.is_valid():
+					towel_return_tween.kill()
+				is_dragging_towel = true
+				drag_offset = dish_towel.position - pos
+				dish_towel.z_index = 12
+				dish_towel.scale = towel_base_scale * 1.12
+
+func _handle_mouse_up() -> void:
+	if dragged_scrap != null:
+		var scrap := dragged_scrap
+		var idx := dragged_scrap_idx
+		dragged_scrap = null
+		dragged_scrap_idx = -1
+		scrap.z_index = 0
+		if trash_bin.get_global_rect().grow(36.0).has_point(scrap.global_position + scrap.size * 0.5):
+			_consume_scrap(scrap)
+		else:
+			var tw := create_tween().set_parallel(true)
+			tw.tween_property(scrap, "position", scrap_home_pos[idx], 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(scrap, "scale", Vector2.ONE, 0.16)
+			tw.tween_property(scrap, "rotation_degrees", 0.0, 0.16)
+
+	if is_dragging_plate:
+		is_dragging_plate = false
+		var p_center := plate_button.position + plate_button.size * 0.5
+		if phase == WashPhase.RINSE:
+			if not faucet_rinse_zone.get_global_rect().grow(24.0).has_point(p_center):
+				_spring_plate_home()
+		elif phase == WashPhase.PLACE_RACK:
+			if rack_drop_zone.get_global_rect().grow(42.0).has_point(p_center):
+				_complete_place_rack()
+			else:
+				_spring_plate_home()
+
+	if is_dragging_towel:
+		is_dragging_towel = false
+		dish_towel.z_index = 0
+		_return_towel_home()
+
+func _handle_mouse_motion(pos: Vector2, rel: Vector2) -> void:
+	var dist := minf(rel.length(), 65.0)
+
+	if dragged_scrap != null:
+		dragged_scrap.global_position = pos + drag_offset
+		dragged_scrap.rotation_degrees = clampf(rel.x * 0.9, -22.0, 22.0)
+		return
+
+	if is_dragging_plate:
+		if phase == WashPhase.RINSE:
+			var target := pos + drag_offset
+			target.x = clampf(target.x, 220.0, 860.0)
+			target.y = clampf(target.y, 240.0, 410.0)
+			plate_button.position = target
+		elif phase == WashPhase.PLACE_RACK:
+			var target := pos + drag_offset
+			target.x = clampf(target.x, 220.0, 1180.0)
+			target.y = clampf(target.y, 60.0, 500.0)
+			plate_button.position = target
+			var rack_center := rack_drop_zone.position + rack_drop_zone.size * 0.5
+			var home_center := plate_base_pos + plate_button.size * 0.5
+			var total_d := maxf(1.0, home_center.distance_to(rack_center))
+			var cur_d := (plate_button.position + plate_button.size * 0.5).distance_to(rack_center)
+			var ratio := clampf(1.0 - cur_d / total_d, 0.0, 1.0)
+			var s := lerpf(1.0, 0.52, ratio)
+			plate_button.scale = Vector2(s, s)
+			plate_button.rotation_degrees = lerpf(0.0, 18.0, ratio)
+		return
+
+	if is_dragging_towel:
+		dish_towel.position = pos + drag_offset
+		dish_towel.rotation_degrees = clampf(rel.x * 0.8, -20.0, 20.0)
+		if phase == WashPhase.DRY_RACK and rack_drop_zone.get_global_rect().grow(28.0).has_point(pos):
+			_advance_dry_rack(dist, pos)
+
 func _process(delta: float) -> void:
 	bob_time += delta
+	dry_sfx_cd = maxf(0.0, dry_sfx_cd - delta)
 
-	# Efek mengapung lembut pada piring selama tidak sedang transisi
-	if not is_resetting:
-		plate_button.position.y = plate_base_pos.y + sin(bob_time * 2.2) * 3.5
-		if wiggle_tween == null or not wiggle_tween.is_valid():
-			plate_button.rotation_degrees = sin(bob_time * 1.4) * 1.2
+	# Denyut petunjuk halus pada objek yang sedang harus diklik/dipakai
+	if phase == WashPhase.PREP_SOAP:
+		var pulse := 1.0 + sin(bob_time * 4.5) * 0.06
+		if soap_tween == null or not soap_tween.is_valid():
+			soap_bottle.scale = soap_base_scale * pulse
+	elif soap_tween == null or not soap_tween.is_valid():
+		soap_bottle.scale = soap_base_scale
 
-	# Gerakkan spons mengikuti pointer secara halus; pakai panah biasa di atas kontrol audio
-	if mouse_inside_window:
-		var mouse_pos := get_global_mouse_position()
-		var over_hud := audio_controls.get_global_rect().grow(6.0).has_point(mouse_pos)
-		if over_hud:
-			sponge_cursor.visible = false
-			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	if phase == WashPhase.SCRAPE_TRASH and scraps_remaining > 0:
+		if trash_tween == null or not trash_tween.is_valid():
+			trash_bin.scale = trash_base_scale * (1.0 + sin(bob_time * 4.0) * 0.05)
+		var scrap_pulse := 1.0 + sin(bob_time * 5.0) * 0.06
+		for s in scrap_nodes:
+			if s.visible and s != dragged_scrap:
+				s.scale = Vector2(scrap_pulse, scrap_pulse)
+	elif trash_tween == null or not trash_tween.is_valid():
+		trash_bin.scale = trash_base_scale
+
+	if phase == WashPhase.DRY_RACK and not is_dragging_towel:
+		if towel_return_tween == null or not towel_return_tween.is_valid():
+			dish_towel.scale = towel_base_scale * (1.0 + sin(bob_time * 4.5) * 0.06)
+	elif not is_dragging_towel and (towel_return_tween == null or not towel_return_tween.is_valid()):
+		dish_towel.scale = towel_base_scale
+
+	# Fase rendam piring berminyak: tunggu sampai pemain menarik turun ke air sabun
+	if phase == WashPhase.SOAK and not is_resetting:
+		if not soak_submerged:
+			if not is_dragging_plate and (plate_return_tween == null or not plate_return_tween.is_valid()):
+				plate_button.position.y = soak_hover_pos.y + sin(bob_time * 3.0) * 4.0
 		else:
-			var target := mouse_pos - sponge_cursor.size * 0.5
-			if not sponge_cursor.visible:
-				sponge_cursor.position = target
-			else:
-				sponge_cursor.position = sponge_cursor.position.lerp(target, clampf(delta * 22.0, 0.0, 1.0))
-			sponge_cursor.visible = true
-			Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN)
-	else:
+			soak_elapsed += delta
+			soak_bubble_timer += delta
+			var ratio := clampf(soak_elapsed / SOAK_DURATION, 0.0, 1.0)
+			soak_ring.value = soak_elapsed
+			_set_bar_instant(ratio * 100.0)
+			plate_button.position.y = plate_base_pos.y + 14.0 + sin(bob_time * 2.6) * 2.0
+			plate_button.modulate = Color(1.0, 0.90, 0.72).lerp(Color.WHITE, ratio)
+			if soak_bubble_timer >= 0.45:
+				soak_bubble_timer = 0.0
+				_emit_particles_at(bubble_particles, _get_plate_center() + Vector2(randf_range(-60.0, 60.0), randf_range(-40.0, 40.0)))
+			if soak_elapsed >= SOAK_DURATION:
+				_finish_soak()
+
+	# Progres bilas saat piring berada di bawah aliran keran kiri
+	if phase == WashPhase.RINSE and not is_resetting:
+		var p_center := plate_button.position + plate_button.size * 0.5
+		if faucet_rinse_zone.get_global_rect().grow(24.0).has_point(p_center):
+			rinse_progress = clampf(rinse_progress + delta / RINSE_DURATION, 0.0, 1.0)
+			rinse_splash_timer += delta
+			rinse_sfx_timer += delta
+			_set_bar_instant(rinse_progress * 100.0)
+			plate_button.rotation_degrees = sin(bob_time * 24.0) * 2.5
+			if rinse_splash_timer >= 0.22:
+				rinse_splash_timer = 0.0
+				_emit_particles_at(water_splash_particles, p_center + Vector2(randf_range(-24.0, 24.0), -10.0))
+			if rinse_sfx_timer >= 0.38:
+				rinse_sfx_timer = 0.0
+				_play_sfx(sfx_rinse, 0.96, 1.06)
+			if rinse_progress >= 1.0:
+				_finish_rinse()
+
+	# Efek mengapung lembut pada piring saat diam di air
+	if not is_resetting and not is_dragging_plate and phase != WashPhase.SOAK and phase != WashPhase.DRY_RACK:
+		if phase != WashPhase.RINSE or (plate_return_tween == null or not plate_return_tween.is_valid()):
+			if not (phase == WashPhase.RINSE and faucet_rinse_zone.get_global_rect().grow(24.0).has_point(plate_button.position + plate_button.size * 0.5)):
+				plate_button.position.y = plate_base_pos.y + sin(bob_time * 2.2) * 3.5
+				if wiggle_tween == null or not wiggle_tween.is_valid():
+					plate_button.rotation_degrees = sin(bob_time * 1.4) * 1.2
+
+	_update_sponge_cursor(delta)
+
+func _update_sponge_cursor(delta: float) -> void:
+	if not mouse_inside_window:
 		if sponge_cursor.visible:
 			sponge_cursor.visible = false
+		return
 
-# --- Inisialisasi 3 Tumpukan Kotor & Slot Rak Kanan ---
+	var mouse_pos := get_global_mouse_position()
+	var over_hud := audio_controls.get_global_rect().grow(6.0).has_point(mouse_pos)
+	var over_soap := soap_bottle.get_global_rect().has_point(mouse_pos)
+	var dragging_other := (dragged_scrap != null) or is_dragging_plate or is_dragging_towel
+
+	if dragging_other:
+		sponge_cursor.visible = false
+		Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN)
+	elif over_hud or over_soap or phase != WashPhase.SCRUB:
+		sponge_cursor.visible = false
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	else:
+		var target := mouse_pos - sponge_cursor.size * 0.5
+		if not sponge_cursor.visible:
+			sponge_cursor.position = target
+		else:
+			sponge_cursor.position = sponge_cursor.position.lerp(target, clampf(delta * 24.0, 0.0, 1.0))
+			if sponge_tween == null or not sponge_tween.is_valid():
+				sponge_cursor.rotation_degrees = lerpf(sponge_cursor.rotation_degrees, 0.0, clampf(delta * 12.0, 0.0, 1.0))
+				sponge_cursor.scale = Vector2.ONE
+		sponge_cursor.visible = true
+		Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN)
+
+# --- Transisi Tiap Fase WashPhase ---
+
+func _enter_prep_soap() -> void:
+	phase = WashPhase.PREP_SOAP
+	rinse_hint.visible = false
+	rack_hint.visible = false
+	soak_hint.visible = false
+	soak_ring.visible = false
+	plate_button.visible = true
+	plate_button.texture_normal = TEX_DIRTY
+	plate_button.modulate = Color.WHITE
+	score_label.text = "Piring bersih: %d" % clean_count
+	status_label.text = "Klik botol SABUN untuk isi air sabun!"
+	_set_bar_instant(0.0)
+
+# Pilih tipe piring berbobot: 40% Normal, 35% Sisa Makanan, 25% Berminyak
+# Maksimal 2 kali berturut-turut tipe yang sama supaya tetap bervariasi
+func _pick_next_plate_type() -> PlateType:
+	if plates_started == 1:
+		last_plate_type = PlateType.SCRAPS
+		same_type_streak = 1
+		return PlateType.SCRAPS
+
+	var picked: PlateType = PlateType.NORMAL
+	for _attempt in range(6):
+		var r := randf()
+		if r < 0.40:
+			picked = PlateType.NORMAL
+		elif r < 0.75:
+			picked = PlateType.SCRAPS
+		else:
+			picked = PlateType.GREASY
+		if picked != last_plate_type or same_type_streak < 2:
+			break
+
+	if picked == last_plate_type:
+		same_type_streak += 1
+	else:
+		last_plate_type = picked
+		same_type_streak = 1
+	return picked
+
+func _start_plate_cycle(forced_type: int = -1) -> void:
+	plates_started += 1
+	rinse_hint.visible = false
+	rack_hint.visible = false
+	soak_hint.visible = false
+	soak_ring.visible = false
+	soak_submerged = false
+	is_dragging_plate = false
+	plate_button.visible = true
+	plate_button.position = plate_base_pos
+	plate_button.scale = Vector2.ONE
+	plate_button.rotation_degrees = 0.0
+	plate_button.modulate = Color.WHITE
+	plate_button.texture_normal = TEX_DIRTY
+
+	for s in scrap_nodes:
+		s.visible = false
+
+	if forced_type >= 0:
+		current_plate_type = forced_type as PlateType
+	else:
+		current_plate_type = _pick_next_plate_type()
+
+	match current_plate_type:
+		PlateType.SCRAPS:
+			phase = WashPhase.SCRAPE_TRASH
+			scrap_total_in_plate = 2
+			scraps_remaining = 2
+			for i in range(2):
+				var s := scrap_nodes[i]
+				var jitter := Vector2(randf_range(-8.0, 8.0), randf_range(-6.0, 6.0))
+				scrap_home_pos[i] = SCRAP_SLOTS[i] + jitter
+				s.position = scrap_home_pos[i]
+				s.rotation_degrees = randf_range(-20.0, 20.0)
+				s.scale = Vector2.ONE
+				s.z_index = 0
+				s.visible = true
+			_tween_dirt_bar(0.0, 0.10)
+			_update_scrape_status()
+		PlateType.GREASY:
+			scrap_total_in_plate = 0
+			scraps_remaining = 0
+			_enter_soak()
+		PlateType.NORMAL:
+			scrap_total_in_plate = 0
+			scraps_remaining = 0
+			_enter_scrub()
+
+func _update_scrape_status() -> void:
+	var done_cnt := scrap_total_in_plate - scraps_remaining
+	status_label.text = "Seret sisa makanan ke tempat sampah! (%d/%d)" % [done_cnt, scrap_total_in_plate]
+
+func _consume_scrap(scrap: TextureRect) -> void:
+	scrap.visible = false
+	scrap.scale = Vector2.ONE
+	scrap.rotation_degrees = 0.0
+	scraps_remaining = maxi(0, scraps_remaining - 1)
+
+	if trash_tween and trash_tween.is_valid():
+		trash_tween.kill()
+	trash_bin.pivot_offset = trash_bin.size * 0.5
+	trash_tween = create_tween()
+	trash_tween.tween_property(trash_bin, "scale", trash_base_scale * Vector2(1.14, 0.90), 0.06)
+	trash_tween.tween_property(trash_bin, "scale", trash_base_scale, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	_play_sfx(sfx_new_plate, 0.78, 0.88)
+	_spawn_floating_text("+Buang!", trash_bin.global_position + Vector2(trash_bin.size.x * 0.5, -8.0), Color("#FFE680"))
+
+	var done_cnt := scrap_total_in_plate - scraps_remaining
+	_tween_dirt_bar(100.0 * float(done_cnt) / float(maxi(1, scrap_total_in_plate)), 0.12)
+	_update_scrape_status()
+
+	if scraps_remaining == 0:
+		_enter_scrub()
+
+func _enter_soak() -> void:
+	phase = WashPhase.SOAK
+	soak_submerged = false
+	soak_elapsed = 0.0
+	soak_bubble_timer = 0.0
+	soak_hover_pos = plate_base_pos + Vector2(0.0, -48.0)
+	soak_ring.value = 0.0
+	soak_ring.visible = false
+	soak_hint.visible = true
+	plate_button.modulate = Color(1.0, 0.90, 0.72)
+	_spring_plate_to(soak_hover_pos)
+	status_label.text = "Piring berminyak! Klik untuk celup ke air sabun!"
+	_set_bar_instant(0.0)
+
+func _submerge_greasy_plate() -> void:
+	if soak_submerged:
+		return
+	soak_submerged = true
+	is_dragging_plate = false
+	soak_hint.visible = false
+	soak_ring.value = 0.0
+	soak_ring.visible = true
+	soak_elapsed = 0.0
+	soak_bubble_timer = 0.0
+	_spring_plate_to(plate_base_pos + Vector2(0.0, 14.0))
+	_emit_particles_at(water_splash_particles, _get_plate_center())
+	_emit_particles_at(bubble_particles, _get_plate_center())
+	_play_sfx(sfx_new_plate, 0.88, 0.98)
+	_spawn_floating_text("Merendam...", _get_plate_center() + Vector2(0.0, -85.0), Color("#FFE680"))
+	status_label.text = "Merendam minyak... klik cepat agar lebih cepat!"
+
+func _boost_soak_click(pos: Vector2) -> void:
+	soak_elapsed = minf(SOAK_DURATION, soak_elapsed + SOAK_CLICK_BOOST)
+	soak_ring.value = soak_elapsed
+	_set_bar_instant(clampf(soak_elapsed / SOAK_DURATION, 0.0, 1.0) * 100.0)
+	_play_plate_click_bounce()
+	_emit_particles_at(bubble_particles, pos)
+	_play_sfx(sfx_scrub, 1.10, 1.24)
+	if soak_elapsed >= SOAK_DURATION:
+		_finish_soak()
+
+func _finish_soak() -> void:
+	soak_submerged = false
+	soak_ring.visible = false
+	soak_hint.visible = false
+	plate_button.modulate = Color.WHITE
+	_spring_plate_home()
+	_play_sfx(sfx_rinse, 0.96, 1.06)
+	_spawn_floating_text("Minyak luntur! Gosok!", _get_plate_center() + Vector2(0.0, -90.0), Color("#7FD7E6"))
+	_enter_scrub()
+
+func _enter_scrub() -> void:
+	phase = WashPhase.SCRUB
+	soak_ring.visible = false
+	soak_hint.visible = false
+	scrub_clicks = 0
+	plate_button.texture_normal = TEX_DIRTY
+	plate_button.modulate = Color.WHITE
+	status_label.text = "Klik cepat untuk menggosok piring!"
+	_tween_dirt_bar(0.0, 0.10)
+
+func _do_scrub_click(pos: Vector2) -> void:
+	if phase != WashPhase.SCRUB or is_resetting:
+		return
+	scrub_clicks = mini(SCRUB_CLICKS_NEEDED, scrub_clicks + 1)
+	var progress := float(scrub_clicks) / float(SCRUB_CLICKS_NEEDED)
+
+	_play_plate_click_bounce()
+	_play_sponge_scrub()
+	_emit_particles_at(bubble_particles, pos)
+	if progress < 1.0:
+		_emit_particles_at(dirt_particles, pos)
+	_tween_dirt_bar(progress * 100.0, 0.10)
+
+	if progress < 0.45:
+		plate_button.texture_normal = TEX_DIRTY
+		status_label.text = "Klik cepat untuk menggosok piring!"
+		_play_sfx(sfx_scrub, 0.90, 1.02)
+	else:
+		plate_button.texture_normal = TEX_SOAPY
+		status_label.text = "Mulai berbusa! Terus klik!"
+		_play_sfx(sfx_scrub, 1.06, 1.18)
+
+	if scrub_clicks >= SCRUB_CLICKS_NEEDED:
+		_enter_rinse()
+
+func _enter_rinse() -> void:
+	phase = WashPhase.RINSE
+	soak_ring.visible = false
+	soak_hint.visible = false
+	rinse_progress = 0.0
+	rinse_splash_timer = 0.0
+	rinse_sfx_timer = 0.0
+	plate_button.texture_normal = TEX_RINSING
+	rinse_hint.visible = true
+	status_label.text = "Geser piring ke bawah keran kiri untuk bilas!"
+	_play_sfx(sfx_rinse, 0.96, 1.06)
+	_spawn_floating_text("Berbusa! Bilas di keran!", _get_plate_center() + Vector2(0.0, -90.0), Color("#7FD7E6"))
+	_tween_dirt_bar(0.0, 0.10)
+
+func _finish_rinse() -> void:
+	is_dragging_plate = false
+	rinse_hint.visible = false
+	plate_button.texture_normal = TEX_CLEAN
+	plate_button.rotation_degrees = 0.0
+	_play_sfx(sfx_clean, 0.98, 1.05)
+
+	if bounce_tween and bounce_tween.is_valid():
+		bounce_tween.kill()
+	bounce_tween = create_tween()
+	bounce_tween.tween_property(plate_button, "scale", Vector2(1.18, 1.18), 0.09)
+	bounce_tween.tween_property(plate_button, "scale", Vector2.ONE, 0.12)
+
+	_emit_particles_at(sparkle_particles, plate_button.position + plate_button.size * 0.5)
+	_spawn_floating_text("Cling! Taruh ke rak!", plate_button.position + Vector2(plate_button.size.x * 0.5, -10.0), Color("#FFE680"))
+	_enter_place_rack()
+
+func _enter_place_rack() -> void:
+	phase = WashPhase.PLACE_RACK
+	soak_ring.visible = false
+	soak_hint.visible = false
+	rack_hint.visible = true
+	status_label.text = "Geser piring bersih ke rak pengering kanan!"
+	_tween_dirt_bar(100.0, 0.12)
+
+func _complete_place_rack() -> void:
+	is_resetting = true
+	is_dragging_plate = false
+	rack_hint.visible = false
+
+	var slot_idx := rack_filled_count
+	var target_slot: TextureRect = rack_slots[slot_idx]
+	var target_center := target_slot.global_position + target_slot.size * 0.5
+	var end_pos := target_center - plate_button.size * 0.5
+
+	var snap_tw := create_tween().set_parallel(true)
+	snap_tw.tween_property(plate_button, "position", end_pos, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	snap_tw.tween_property(plate_button, "scale", Vector2(0.40, 0.40), 0.18)
+	snap_tw.tween_property(plate_button, "rotation_degrees", 22.0, 0.18)
+	await snap_tw.finished
+
+	plate_button.visible = false
+	plate_button.scale = Vector2.ONE
+	plate_button.rotation_degrees = 0.0
+
+	# Pop-in piring bersih berdiri di slot rak
+	target_slot.visible = true
+	target_slot.position = rack_slot_base_pos[slot_idx]
+	target_slot.modulate.a = 1.0
+	target_slot.pivot_offset = target_slot.size / 2.0
+	target_slot.scale = Vector2.ZERO
+	var pop := create_tween()
+	pop.tween_property(target_slot, "scale", Vector2(1.15, 1.15), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop.tween_property(target_slot, "scale", Vector2.ONE, 0.08)
+
+	clean_count += 1
+	rack_filled_count += 1
+	score_label.text = "Piring bersih: %d" % clean_count
+	_play_score_punch()
+	_emit_particles_at(sparkle_particles, target_center)
+	_spawn_floating_text("+1 Bersih!", target_center + Vector2(0.0, -45.0), Color("#FFE680"))
+
+	if rack_filled_count >= rack_slots.size():
+		_shake_dish_rack()
+		_enter_dry_rack()
+		is_resetting = false
+	else:
+		await _drop_next_dirty_plate()
+		_start_plate_cycle()
+		is_resetting = false
+
+func _enter_dry_rack() -> void:
+	phase = WashPhase.DRY_RACK
+	soak_ring.visible = false
+	soak_hint.visible = false
+	dry_accum = 0.0
+	dry_sparkle_accum = 0.0
+	is_dragging_towel = false
+	rack_hint.visible = true
+	status_label.text = "Rak penuh! Seret & usap kain lap di atas rak!"
+	_spawn_floating_text("Rak penuh! Lap pakai kain!", dish_rack.global_position + Vector2(dish_rack.size.x * 0.45, 8.0), Color("#FFFDF5"))
+	_tween_dirt_bar(0.0, 0.10)
+
+func _advance_dry_rack(dist: float, pos: Vector2) -> void:
+	dry_accum = minf(DRY_DISTANCE_NEEDED, dry_accum + dist)
+	dry_sparkle_accum += dist
+	_set_bar_instant(100.0 * (dry_accum / DRY_DISTANCE_NEEDED))
+
+	if dry_sparkle_accum >= 110.0:
+		dry_sparkle_accum = 0.0
+		_emit_particles_at(sparkle_particles, pos)
+
+	if dry_sfx_cd <= 0.0 and dist > 2.0:
+		dry_sfx_cd = 0.20
+		_play_sfx(sfx_scrub, 1.22, 1.34)
+
+	if dry_accum >= DRY_DISTANCE_NEEDED:
+		_complete_dry_rack()
+
+func _complete_dry_rack() -> void:
+	is_resetting = true
+	is_dragging_towel = false
+	dish_towel.z_index = 0
+	rack_hint.visible = false
+	_return_towel_home()
+
+	_play_sfx(sfx_clean, 1.0, 1.08)
+	_emit_particles_at(sparkle_particles, dish_rack.global_position + dish_rack.size * Vector2(0.45, 0.38))
+	_spawn_floating_text("Kering & Kinclong!", dish_rack.global_position + Vector2(dish_rack.size.x * 0.45, 8.0), Color("#FFE680"))
+
+	await _clear_rack_animated()
+	await _drop_next_dirty_plate()
+	_start_plate_cycle()
+	is_resetting = false
+
+# --- Interaksi Botol Sabun ---
+
+func _on_soap_bottle_pressed() -> void:
+	if phase == WashPhase.PREP_SOAP:
+		_play_soap_pump()
+		var nozzle_pos := soap_bottle.global_position + Vector2(soap_bottle.size.x * 0.30, 22.0)
+		_emit_particles_at(bubble_particles, nozzle_pos)
+		_play_sfx(sfx_scrub, 1.16, 1.26)
+		_spawn_floating_text("Air Sabun Siap!", soap_bottle.global_position + Vector2(soap_bottle.size.x * 0.5, -6.0), Color("#7FD7E6"))
+		soap_ready = true
+		_start_plate_cycle()
+		return
+
+	if soap_on_cooldown:
+		return
+	soap_on_cooldown = true
+	_play_soap_pump()
+
+	var nozzle := soap_bottle.global_position + Vector2(soap_bottle.size.x * 0.30, 22.0)
+	_emit_particles_at(bubble_particles, nozzle)
+	_play_sfx(sfx_scrub, 1.18, 1.30)
+
+	# Bonus +1 klik gosok bila ditekan saat fase SCRUB
+	if phase == WashPhase.SCRUB and not is_resetting:
+		_spawn_floating_text("Busa +1!", soap_bottle.global_position + Vector2(soap_bottle.size.x * 0.5, -6.0), Color("#7FD7E6"))
+		_do_scrub_click(_get_plate_center())
+
+	get_tree().create_timer(SOAP_COOLDOWN).timeout.connect(func() -> void:
+		soap_on_cooldown = false
+	)
+
+func _play_soap_pump() -> void:
+	if soap_tween and soap_tween.is_valid():
+		soap_tween.kill()
+	soap_bottle.pivot_offset = Vector2(soap_bottle.size.x * 0.5, soap_bottle.size.y - 4.0)
+	soap_tween = create_tween()
+	soap_tween.tween_property(soap_bottle, "scale", Vector2(1.10, 0.86), 0.06)
+	soap_tween.tween_property(soap_bottle, "scale", Vector2(0.95, 1.05), 0.08)
+	soap_tween.tween_property(soap_bottle, "scale", Vector2.ONE, 0.09)
+
+# --- Tumpukan Kotor & Rak Pengering ---
+
+func _init_scraps() -> void:
+	scrap_nodes.clear()
+	scrap_home_pos.clear()
+	for child in food_scraps.get_children():
+		if child is TextureRect:
+			var s := child as TextureRect
+			s.visible = false
+			scrap_nodes.append(s)
+			scrap_home_pos.append(s.position)
 
 func _init_dirty_stack() -> void:
 	pile_shadows.clear()
@@ -179,12 +844,11 @@ func _init_dirty_stack() -> void:
 						"base_alpha": tr.modulate.a,
 					})
 		pile_plates[pile_name] = plates_arr
-		top_down.reverse() # Ambil piring paling atas dulu
+		top_down.reverse()
 		per_pile_top_down[pile_name] = top_down
 		if top_down.size() > max_height:
 			max_height = top_down.size()
 
-	# Susun bergiliran antar-tumpukan agar seluruh tumpukan berkurang natural
 	for layer in range(max_height):
 		for pile_name in pile_order:
 			if per_pile_top_down.has(pile_name):
@@ -232,245 +896,12 @@ func _snap_dirty_stack() -> void:
 		sh.modulate.a = 0.24
 		_update_pile_shadow(pile_name)
 
-# --- Pembuatan Tekstur Partikel Prosedural ---
-
-func _setup_procedural_particles() -> void:
-	var tex_bubble := _create_bubble_texture()
-	var tex_droplet := _create_droplet_texture()
-	var tex_sparkle := _create_sparkle_texture()
-
-	ambient_bubbles.texture = tex_bubble
-	bubble_particles.texture = tex_bubble
-	water_splash_particles.texture = tex_droplet
-	sparkle_particles.texture = tex_sparkle
-
-	var fade_grad := _create_fade_gradient()
-	ambient_bubbles.color_ramp = fade_grad
-	bubble_particles.color_ramp = fade_grad
-	water_splash_particles.color_ramp = fade_grad
-	sparkle_particles.color_ramp = fade_grad
-
-func _create_fade_gradient() -> Gradient:
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1, 1, 1, 1))
-	grad.set_color(1, Color(1, 1, 1, 0))
-	return grad
-
-func _create_bubble_texture() -> ImageTexture:
-	var size := 24
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var center := Vector2(12.0, 12.0)
-	for y in range(size):
-		for x in range(size):
-			var d := Vector2(x + 0.5, y + 0.5).distance_to(center)
-			if d <= 10.5:
-				var col := Color(0.88, 0.97, 1.0, 0.52)
-				if d >= 8.8:
-					col = Color(0.45, 0.72, 0.84, 0.88)
-				var spec := Vector2(x + 0.5, y + 0.5).distance_to(Vector2(8.5, 8.2))
-				if spec <= 2.3:
-					col = Color(1.0, 1.0, 1.0, 0.95)
-				img.set_pixel(x, y, col)
-			else:
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-	return ImageTexture.create_from_image(img)
-
-func _create_droplet_texture() -> ImageTexture:
-	var size := 24
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	for y in range(size):
-		for x in range(size):
-			var nx := (float(x) + 0.5 - 12.0) / 7.5
-			var ny := (float(y) + 0.5 - 13.5) / 8.5
-			# Bentuk tetes air lancip di atas dan membulat di bawah
-			var taper := clampf(1.0 + ny * 0.65, 0.18, 1.25)
-			var dist := sqrt((nx / taper) * (nx / taper) + ny * ny)
-			if ny >= -1.05 and dist <= 1.0:
-				var col := Color("#7FD7E6")
-				if dist >= 0.82:
-					col = Color("#1F1F1F")
-				elif Vector2(x + 0.5, y + 0.5).distance_to(Vector2(9.5, 13.5)) <= 1.9:
-					col = Color(0.95, 1.0, 1.0, 0.95)
-				img.set_pixel(x, y, col)
-			else:
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-	return ImageTexture.create_from_image(img)
-
-func _create_sparkle_texture() -> ImageTexture:
-	var size := 24
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	for y in range(size):
-		for x in range(size):
-			var dx := absf((float(x) + 0.5) - 12.0) / 10.5
-			var dy := absf((float(y) + 0.5) - 12.0) / 10.5
-			# Bintang 4 sudut berbentuk berlian cekung
-			var star_val := pow(dx, 0.55) + pow(dy, 0.55)
-			if star_val <= 1.0:
-				var col := Color("#FFE680")
-				if star_val <= 0.45:
-					col = Color("#FFFDF5")
-				elif star_val >= 0.86:
-					col = Color(0.95, 0.72, 0.18, 0.85)
-				img.set_pixel(x, y, col)
-			else:
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-	return ImageTexture.create_from_image(img)
-
-# --- Interaksi Gosok Piring & Botol Sabun ---
-
-func _on_plate_button_pressed() -> void:
-	if is_resetting:
-		return
-
-	var click_pos := get_global_mouse_position()
-	# Jika klik berasal dari sinyal otomatis tanpa pointer di atas piring, pakai pusat piring
-	if not plate_button.get_global_rect().grow(8.0).has_point(click_pos):
-		click_pos = _get_plate_center()
-
-	current_dirt -= 1
-	_play_click_bounce()
-	_play_sponge_scrub()
-	_emit_particles_at(bubble_particles, click_pos)
-
-	if current_dirt <= 0:
-		_on_plate_fully_cleaned()
-	else:
-		var progress := float(max_dirt - current_dirt) / float(max_dirt)
-		if progress < 0.45:
-			_play_sfx(sfx_scrub, 0.90, 1.02)
-		elif progress < 0.75:
-			_play_sfx(sfx_scrub, 1.06, 1.18)
-		else:
-			_emit_particles_at(water_splash_particles, _get_plate_center())
-			_play_sfx(sfx_rinse, 0.96, 1.06)
-		_update_ui()
-
-func _on_soap_bottle_pressed() -> void:
-	if soap_on_cooldown:
-		return
-	soap_on_cooldown = true
-
-	# Animasi tekan pompa sabun bertumpu di dasar botol
-	if soap_tween and soap_tween.is_valid():
-		soap_tween.kill()
-	soap_bottle.pivot_offset = Vector2(soap_bottle.size.x * 0.5, soap_bottle.size.y - 4.0)
-	soap_tween = create_tween()
-	soap_tween.tween_property(soap_bottle, "scale", Vector2(1.10, 0.86), 0.06)
-	soap_tween.tween_property(soap_bottle, "scale", Vector2(0.95, 1.05), 0.08)
-	soap_tween.tween_property(soap_bottle, "scale", Vector2.ONE, 0.09)
-
-	var nozzle_pos := soap_bottle.global_position + Vector2(soap_bottle.size.x * 0.30, 18.0)
-	_emit_particles_at(bubble_particles, nozzle_pos)
-	_play_sponge_scrub()
-	_play_sfx(sfx_scrub, 1.18, 1.30)
-
-	# Beri bonus +1 progres gosok bila piring aktif sedang tidak transisi
-	if not is_resetting:
-		current_dirt -= 1
-		_play_click_bounce()
-		_spawn_floating_text("Busa +1!", soap_bottle.global_position + Vector2(soap_bottle.size.x * 0.5, -6.0), Color("#7FD7E6"))
-		if current_dirt <= 0:
-			_on_plate_fully_cleaned()
-		else:
-			_update_ui()
-
-	get_tree().create_timer(SOAP_COOLDOWN).timeout.connect(func() -> void:
-		soap_on_cooldown = false
-	)
-
-# --- Alur Piring Bersih -> Terbang ke Rak -> Piring Kotor Baru ---
-
-func _on_plate_fully_cleaned() -> void:
-	is_resetting = true
-	clean_count += 1
-
-	var plate_center := _get_plate_center()
-	plate_button.texture_normal = TEX_CLEAN
-	status_label.text = "Cling! Bersih!"
-	score_label.text = "Piring bersih: %d" % clean_count
-	_tween_dirt_bar(float(max_dirt), 0.12)
-	_play_sfx(sfx_clean, 0.98, 1.05)
-
-	# Pop besar pada piring bersih, punch pada skor, kilau, dan teks melayang
-	if bounce_tween and bounce_tween.is_valid():
-		bounce_tween.kill()
-	if wiggle_tween and wiggle_tween.is_valid():
-		wiggle_tween.kill()
-	plate_button.pivot_offset = plate_button.size / 2.0
-	plate_button.rotation_degrees = 0.0
-	bounce_tween = create_tween()
-	bounce_tween.tween_property(plate_button, "scale", Vector2(1.20, 1.20), 0.09)
-	bounce_tween.tween_property(plate_button, "scale", Vector2.ONE, 0.13)
-
-	_play_score_punch()
-	_emit_particles_at(sparkle_particles, plate_center)
-	_spawn_floating_text("+1 Bersih!", plate_center + Vector2(0.0, -90.0), Color("#FFE680"))
-
-	# Jeda singkat agar pemain menikmati kilau piring bersih
-	await get_tree().create_timer(0.22).timeout
-
-	# Jika 6 slot rak penuh, kosongkan rak dengan animasi cepat sebelum menaruh piring ke-7
-	if rack_filled_count >= rack_slots.size():
-		await _clear_rack_animated()
-
-	# Terbangkan salinan piring bersih secara melengkung menuju slot kosong berikutnya
-	var slot_idx := rack_filled_count
-	var target_slot: TextureRect = rack_slots[slot_idx]
-	var target_center := target_slot.global_position + target_slot.size * 0.5
-	await _fly_plate_to_rack(plate_center, target_center, target_slot)
-
-	rack_filled_count += 1
-	if rack_filled_count == rack_slots.size():
-		_shake_dish_rack()
-		_emit_particles_at(sparkle_particles, dish_rack.global_position + dish_rack.size * Vector2(0.45, 0.38))
-		_spawn_floating_text("Rak penuh! Kosongkan!", dish_rack.global_position + Vector2(dish_rack.size.x * 0.45, 8.0), Color("#FFFDF5"))
-
-	# Drop piring kotor baru dari arah tumpukan kiri masuk ke air wastafel
-	await _drop_next_dirty_plate()
-	is_resetting = false
-
-func _fly_plate_to_rack(start_pos: Vector2, end_pos: Vector2, target_slot: TextureRect) -> void:
-	var flying := Sprite2D.new()
-	flying.texture = TEX_CLEAN
-	flying.position = start_pos
-	var tex_size := TEX_CLEAN.get_size()
-	var start_scale := Vector2(plate_button.size.x / tex_size.x, plate_button.size.y / tex_size.y)
-	var end_scale := Vector2(102.0 / tex_size.x, 102.0 / tex_size.y)
-	flying.scale = start_scale
-	fx_layer.add_child(flying)
-
-	plate_button.visible = false
-
-	# Lintasan parabola melengkung ke atas saat terbang menuju rak
-	var arc_height := 115.0
-	var tw := create_tween().set_parallel(true)
-	tw.tween_method(func(t: float) -> void:
-		var p := start_pos.lerp(end_pos, t)
-		p.y -= sin(t * PI) * arc_height
-		flying.position = p
-	, 0.0, 1.0, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(flying, "rotation_degrees", 24.0, 0.32)
-	tw.tween_property(flying, "scale", end_scale, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	await tw.finished
-	flying.queue_free()
-
-	# Tampilkan piring bersih berdiri di slot rak dengan pop-in bounce
-	target_slot.visible = true
-	target_slot.position = rack_slot_base_pos[rack_filled_count]
-	target_slot.modulate.a = 1.0
-	target_slot.pivot_offset = target_slot.size / 2.0
-	target_slot.scale = Vector2.ZERO
-	var pop := create_tween()
-	pop.tween_property(target_slot, "scale", Vector2(1.15, 1.15), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	pop.tween_property(target_slot, "scale", Vector2.ONE, 0.08)
-	_emit_particles_at(sparkle_particles, end_pos)
-
 func _clear_rack_animated() -> void:
 	var tw := create_tween().set_parallel(true)
 	for i in range(rack_slots.size()):
 		var slot := rack_slots[i]
-		tw.tween_property(slot, "position:y", rack_slot_base_pos[i].y - 36.0, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(slot, "modulate:a", 0.0, 0.20)
+		tw.tween_property(slot, "position:y", rack_slot_base_pos[i].y - 36.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(slot, "modulate:a", 0.0, 0.22)
 	await tw.finished
 	for i in range(rack_slots.size()):
 		var slot := rack_slots[i]
@@ -499,11 +930,9 @@ func _drop_next_dirty_plate() -> void:
 	_update_pile_shadow(pile_name)
 	_jiggle_pile(pile_name, pile_node)
 
-	current_dirt = max_dirt
-	_update_ui(false, 0.10)
-
-	# Luncurkan piring kotor dari arah tumpukan asal masuk ke air bak
 	plate_button.visible = true
+	plate_button.texture_normal = TEX_DIRTY
+	plate_button.modulate = Color.WHITE
 	plate_button.pivot_offset = plate_button.size / 2.0
 	var start_x := clampf(start_center.x - plate_button.size.x * 0.5, 180.0, 900.0)
 	plate_button.position = Vector2(start_x, plate_base_pos.y - 78.0)
@@ -521,7 +950,6 @@ func _drop_next_dirty_plate() -> void:
 	_emit_particles_at(water_splash_particles, _get_plate_center())
 	_play_sfx(sfx_new_plate, 0.94, 1.06)
 
-	# Isi ulang seluruh tumpukan secara otomatis di latar belakang bila habis
 	if next_dirty_idx >= dirty_queue.size():
 		_restock_dirty_stack_animated()
 
@@ -550,9 +978,131 @@ func _restock_dirty_stack_animated() -> void:
 		restock_tween.tween_property(tr, "modulate:a", target_alpha, 0.14).set_delay(delay)
 		step += 1
 
-# --- Efek Animasi Pendukung (Bounce, Wiggle, Spons, Skor, Rak, Teks) ---
+# --- Pembuatan Tekstur Partikel Prosedural ---
 
-func _play_click_bounce() -> void:
+func _setup_procedural_particles() -> void:
+	var tex_bubble := _create_bubble_texture()
+	var tex_droplet := _create_droplet_texture()
+	var tex_sparkle := _create_sparkle_texture()
+	var tex_dirt := _create_dirt_texture()
+
+	ambient_bubbles.texture = tex_bubble
+	bubble_particles.texture = tex_bubble
+	water_splash_particles.texture = tex_droplet
+	sparkle_particles.texture = tex_sparkle
+	dirt_particles.texture = tex_dirt
+
+	var fade_grad := Gradient.new()
+	fade_grad.set_color(0, Color(1, 1, 1, 1))
+	fade_grad.set_color(1, Color(1, 1, 1, 0))
+	ambient_bubbles.color_ramp = fade_grad
+	bubble_particles.color_ramp = fade_grad
+	water_splash_particles.color_ramp = fade_grad
+	sparkle_particles.color_ramp = fade_grad
+	dirt_particles.color_ramp = fade_grad
+
+func _create_bubble_texture() -> ImageTexture:
+	var size := 24
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var center := Vector2(12.0, 12.0)
+	for y in range(size):
+		for x in range(size):
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(center)
+			if d <= 10.5:
+				var col := Color(0.88, 0.97, 1.0, 0.52)
+				if d >= 8.8:
+					col = Color(0.45, 0.72, 0.84, 0.88)
+				if Vector2(x + 0.5, y + 0.5).distance_to(Vector2(8.5, 8.2)) <= 2.3:
+					col = Color(1.0, 1.0, 1.0, 0.95)
+				img.set_pixel(x, y, col)
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	return ImageTexture.create_from_image(img)
+
+func _create_droplet_texture() -> ImageTexture:
+	var size := 24
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in range(size):
+		for x in range(size):
+			var nx := (float(x) + 0.5 - 12.0) / 7.5
+			var ny := (float(y) + 0.5 - 13.5) / 8.5
+			var taper := clampf(1.0 + ny * 0.65, 0.18, 1.25)
+			var dist := sqrt((nx / taper) * (nx / taper) + ny * ny)
+			if ny >= -1.05 and dist <= 1.0:
+				var col := Color("#7FD7E6")
+				if dist >= 0.82:
+					col = Color("#1F1F1F")
+				elif Vector2(x + 0.5, y + 0.5).distance_to(Vector2(9.5, 13.5)) <= 1.9:
+					col = Color(0.95, 1.0, 1.0, 0.95)
+				img.set_pixel(x, y, col)
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	return ImageTexture.create_from_image(img)
+
+func _create_sparkle_texture() -> ImageTexture:
+	var size := 24
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in range(size):
+		for x in range(size):
+			var dx := absf((float(x) + 0.5) - 12.0) / 10.5
+			var dy := absf((float(y) + 0.5) - 12.0) / 10.5
+			var star_val := pow(dx, 0.55) + pow(dy, 0.55)
+			if star_val <= 1.0:
+				var col := Color("#FFE680")
+				if star_val <= 0.45:
+					col = Color("#FFFDF5")
+				elif star_val >= 0.86:
+					col = Color(0.95, 0.72, 0.18, 0.85)
+				img.set_pixel(x, y, col)
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	return ImageTexture.create_from_image(img)
+
+func _create_dirt_texture() -> ImageTexture:
+	var size := 24
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var center := Vector2(12.0, 12.0)
+	for y in range(size):
+		for x in range(size):
+			var dx := float(x) + 0.5 - center.x
+			var dy := float(y) + 0.5 - center.y
+			var angle := atan2(dy, dx)
+			# Bentuk gumpalan kotoran tidak beraturan bergaya clip art
+			var radius := 7.6 + sin(angle * 3.0) * 1.4 + cos(angle * 2.0) * 1.0
+			var d := Vector2(dx, dy).length()
+			if d <= radius:
+				var col := Color("#7A4B24")
+				if d >= radius - 1.6:
+					col = Color("#1F1F1F")
+				elif dy < -1.0 and dx < 1.0:
+					col = Color("#C86A28")
+				img.set_pixel(x, y, col)
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	return ImageTexture.create_from_image(img)
+
+# --- Animasi & Utilitas ---
+
+func _spring_plate_to(target_pos: Vector2) -> void:
+	if plate_return_tween and plate_return_tween.is_valid():
+		plate_return_tween.kill()
+	plate_return_tween = create_tween().set_parallel(true)
+	plate_return_tween.tween_property(plate_button, "position", target_pos, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	plate_return_tween.tween_property(plate_button, "scale", Vector2.ONE, 0.18)
+	plate_return_tween.tween_property(plate_button, "rotation_degrees", 0.0, 0.18)
+
+func _spring_plate_home() -> void:
+	_spring_plate_to(plate_base_pos)
+
+func _return_towel_home() -> void:
+	if towel_return_tween and towel_return_tween.is_valid():
+		towel_return_tween.kill()
+	towel_return_tween = create_tween().set_parallel(true)
+	towel_return_tween.tween_property(dish_towel, "position", towel_base_pos, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	towel_return_tween.tween_property(dish_towel, "scale", towel_base_scale, 0.16)
+	towel_return_tween.tween_property(dish_towel, "rotation_degrees", 0.0, 0.16)
+
+func _play_plate_click_bounce() -> void:
 	if bounce_tween and bounce_tween.is_valid():
 		bounce_tween.kill()
 	if wiggle_tween and wiggle_tween.is_valid():
@@ -620,8 +1170,8 @@ func _spawn_floating_text(msg: String, global_pos: Vector2, color: Color) -> voi
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_color_override("font_outline_color", Color("#1F1F1F"))
 	lbl.add_theme_constant_override("outline_size", 5)
-	lbl.size = Vector2(220, 32)
-	lbl.position = global_pos - Vector2(110.0, 16.0)
+	lbl.size = Vector2(260, 32)
+	lbl.position = global_pos - Vector2(130.0, 16.0)
 	fx_layer.add_child(lbl)
 
 	var tw := create_tween().set_parallel(true)
@@ -632,29 +1182,10 @@ func _spawn_floating_text(msg: String, global_pos: Vector2, color: Color) -> voi
 func _get_plate_center() -> Vector2:
 	return plate_base_pos + plate_button.size * 0.5
 
-# --- Pembaruan UI & Audio ---
-
-func _update_ui(instant_bar: bool = false, bar_duration: float = 0.12) -> void:
-	score_label.text = "Piring bersih: %d" % clean_count
-	var target_val := float(max_dirt - current_dirt)
-	if instant_bar:
-		dirt_bar.value = target_val
-	else:
-		_tween_dirt_bar(target_val, bar_duration)
-
-	var progress := float(max_dirt - current_dirt) / float(max_dirt)
-	if current_dirt == max_dirt:
-		plate_button.texture_normal = TEX_DIRTY
-		status_label.text = "Piring Kotor — Klik untuk gosok!"
-	elif progress < 0.45:
-		plate_button.texture_normal = TEX_DIRTY
-		status_label.text = "Ayo gosok lagi!"
-	elif progress < 0.75:
-		plate_button.texture_normal = TEX_SOAPY
-		status_label.text = "Mulai Berbusa — Terus gosok!"
-	else:
-		plate_button.texture_normal = TEX_RINSING
-		status_label.text = "Tinggal Bilas — Klik sekali lagi!"
+func _set_bar_instant(val: float) -> void:
+	if dirt_bar_tween and dirt_bar_tween.is_valid():
+		dirt_bar_tween.kill()
+	dirt_bar.value = val
 
 func _tween_dirt_bar(target_value: float, duration: float) -> void:
 	if dirt_bar_tween and dirt_bar_tween.is_valid():
@@ -662,25 +1193,23 @@ func _tween_dirt_bar(target_value: float, duration: float) -> void:
 	dirt_bar_tween = create_tween()
 	dirt_bar_tween.tween_property(dirt_bar, "value", target_value, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-# Putar SFX dengan variasi pitch acak agar klik berulang terasa natural
+# --- Audio & Navigasi Menu ---
+
 func _play_sfx(player: AudioStreamPlayer, min_pitch: float = 0.94, max_pitch: float = 1.06) -> void:
 	if sfx_muted or player == null or player.stream == null:
 		return
 	player.pitch_scale = randf_range(min_pitch, max_pitch)
 	player.play(0.0)
 
-# Kembali ke layar menu utama dengan kursor OS normal
 func _on_menu_button_pressed() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().change_scene_to_file("res://menu.tscn")
 
-# Jeda/lanjutkan BGM tanpa memengaruhi SFX
 func _on_bgm_button_toggled(toggled_on: bool) -> void:
 	if bgm_player != null:
 		bgm_player.stream_paused = toggled_on
 	bgm_button.text = "BGM: OFF" if toggled_on else "BGM: ON"
 
-# Mute/aktifkan SFX tanpa menghentikan BGM
 func _on_sfx_button_toggled(toggled_on: bool) -> void:
 	sfx_muted = toggled_on
 	sfx_button.text = "SFX: OFF" if toggled_on else "SFX: ON"
