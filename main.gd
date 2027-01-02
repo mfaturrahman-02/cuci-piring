@@ -240,11 +240,10 @@ func _ready() -> void:
 		mp_hud.visible = true
 		mp_remaining_sec = int(ws.round_duration_sec)
 		_refresh_mp_hud(mp_remaining_sec, ws.latest_players)
-		soap_ready = true
-		_start_plate_cycle()
 	else:
 		mp_hud.visible = false
-		_enter_prep_soap()
+
+	_enter_prep_soap()
 
 func _exit_tree() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
@@ -782,20 +781,22 @@ func _complete_place_rack() -> void:
 	clean_count += 1
 	rack_filled_count += 1
 	score_label.text = "Piring bersih: %d" % clean_count
+	if is_multiplayer_mode and not mp_round_over:
+		var ws := _get_ws_client()
+		if ws != null:
+			ws.send_plate_done()
 	_play_score_punch()
 	_emit_particles_at(sparkle_particles, target_center)
 	_spawn_floating_text("+1 Bersih!", target_center + Vector2(0.0, -45.0), Color("#FFE680"))
 
-	if is_multiplayer_mode:
-		_shake_dish_rack()
-		_enter_dry_rack()
-		is_resetting = false
-	elif rack_filled_count >= rack_slots.size():
+	if rack_filled_count >= rack_slots.size():
 		_shake_dish_rack()
 		_enter_dry_rack()
 		is_resetting = false
 	else:
 		await _drop_next_dirty_plate()
+		if is_multiplayer_mode and mp_round_over:
+			return
 		_start_plate_cycle()
 		is_resetting = false
 
@@ -812,10 +813,9 @@ func _enter_dry_rack() -> void:
 	_tween_dirt_bar(0.0, 0.10)
 
 func _advance_dry_rack(dist: float, pos: Vector2) -> void:
-	var dry_target := 220.0 if is_multiplayer_mode else DRY_DISTANCE_NEEDED
-	dry_accum = minf(dry_target, dry_accum + dist)
+	dry_accum = minf(DRY_DISTANCE_NEEDED, dry_accum + dist)
 	dry_sparkle_accum += dist
-	_set_bar_instant(100.0 * (dry_accum / dry_target))
+	_set_bar_instant(100.0 * (dry_accum / DRY_DISTANCE_NEEDED))
 
 	if dry_sparkle_accum >= 110.0:
 		dry_sparkle_accum = 0.0
@@ -825,7 +825,7 @@ func _advance_dry_rack(dist: float, pos: Vector2) -> void:
 		dry_sfx_cd = 0.20
 		_play_sfx(sfx_scrub, 1.22, 1.34)
 
-	if dry_accum >= dry_target:
+	if dry_accum >= DRY_DISTANCE_NEEDED:
 		_complete_dry_rack()
 
 func _complete_dry_rack() -> void:
@@ -841,11 +841,10 @@ func _complete_dry_rack() -> void:
 
 	await _clear_rack_animated()
 	if is_multiplayer_mode:
-		var ws := _get_ws_client()
-		if ws != null and not mp_round_over:
-			ws.send_plate_done()
 		if not mp_round_over:
 			await _drop_next_dirty_plate()
+			if mp_round_over:
+				return
 			_start_plate_cycle()
 			is_resetting = false
 	else:
