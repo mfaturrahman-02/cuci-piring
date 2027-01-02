@@ -11,3 +11,10 @@ raw_audio/
 .DS_Store
 Thumbs.db
 *.tmp
+
+# Go backend secrets and build artifacts
+.env
+backend/.env
+backend/api
+backend/api.exe
+backend/bin/
