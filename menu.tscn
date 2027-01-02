@@ -8,6 +8,129 @@
 [ext_resource type="AudioStream" path="res://assets/audio/bgm_cuci_piring.mp3" id="6_bgm"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx_new_plate.mp3" id="7_click"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lb_btn_normal"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.9607843, 0.9372549, 0.8784314, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0, 0, 0, 0.2)
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lb_btn_hover"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(1, 0.9764706, 0.9254902, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0, 0, 0, 0.2)
+shadow_size = 2
+shadow_offset = Vector2(0, 2)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lb_btn_pressed"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.8509804, 0.8235294, 0.7529412, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lb_panel"]
+content_margin_left = 22.0
+content_margin_top = 18.0
+content_margin_right = 22.0
+content_margin_bottom = 18.0
+bg_color = Color(0.9607843, 0.9372549, 0.8784314, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0, 0, 0, 0.3)
+shadow_size = 8
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lb_accent_normal"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.36862746, 0.77254903, 0.83137256, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_lb_focus"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mp_input"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(1, 0.99215686, 0.9607843, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mp_disabled"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.8, 0.78, 0.72, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.35, 0.33, 0.3, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
 [node name="Menu" type="Control"]
 clip_contents = true
 layout_mode = 3
@@ -92,6 +215,332 @@ mouse_default_cursor_shape = 2
 texture_normal = ExtResource("5_keluar")
 ignore_texture_size = true
 stretch_mode = 5
+
+[node name="MultiplayerButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 258.0
+offset_bottom = 66.0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.25, 0.23, 0.2, 1)
+theme_override_colors/font_focus_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 17
+theme_override_styles/normal = SubResource("StyleBoxFlat_lb_accent_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_lb_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_lb_btn_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_lb_focus")
+text = "Multiplayer (1 Menit)"
+
+[node name="LeaderboardButton" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -188.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 66.0
+grow_horizontal = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.25, 0.23, 0.2, 1)
+theme_override_colors/font_focus_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_lb_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_lb_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_lb_btn_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_lb_focus")
+text = "Leaderboard"
+
+[node name="LeaderboardOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Backdrop" type="ColorRect" parent="LeaderboardOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.07, 0.06, 0.55)
+
+[node name="CenterContainer" type="CenterContainer" parent="LeaderboardOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="LeaderboardOverlay/CenterContainer"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_lb_panel")
+
+[node name="VBox" type="VBoxContainer" parent="LeaderboardOverlay/CenterContainer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="LeaderboardOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 26
+text = "Top 10 Leaderboard"
+horizontal_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="LeaderboardOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 0.29, 0.24, 1)
+theme_override_font_sizes/font_size = 15
+text = "Memuat leaderboard..."
+horizontal_alignment = 1
+
+[node name="HeaderRow" type="HBoxContainer" parent="LeaderboardOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ColRank" type="Label" parent="LeaderboardOverlay/CenterContainer/Panel/VBox/HeaderRow"]
+custom_minimum_size = Vector2(44, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 15
+text = "#"
+horizontal_alignment = 1
+
+[node name="ColName" type="Label" parent="LeaderboardOverlay/CenterContainer/Panel/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 15
+text = "Nama"
+
+[node name="ColPlates" type="Label" parent="LeaderboardOverlay/CenterContainer/Panel/VBox/HeaderRow"]
+custom_minimum_size = Vector2(108, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 15
+text = "Piring"
+horizontal_alignment = 2
+
+[node name="ColTime" type="Label" parent="LeaderboardOverlay/CenterContainer/Panel/VBox/HeaderRow"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 15
+text = "Waktu"
+horizontal_alignment = 2
+
+[node name="Separator" type="HSeparator" parent="LeaderboardOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+
+[node name="ScrollContainer" type="ScrollContainer" parent="LeaderboardOverlay/CenterContainer/Panel/VBox"]
+custom_minimum_size = Vector2(500, 260)
+layout_mode = 2
+
+[node name="RowsContainer" type="VBoxContainer" parent="LeaderboardOverlay/CenterContainer/Panel/VBox/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="ButtonRow" type="HBoxContainer" parent="LeaderboardOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="RefreshButton" type="Button" parent="LeaderboardOverlay/CenterContainer/Panel/VBox/ButtonRow"]
+custom_minimum_size = Vector2(124, 40)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.25, 0.23, 0.2, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_lb_accent_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_lb_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_lb_btn_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_lb_focus")
+text = "Refresh"
+
+[node name="CloseButton" type="Button" parent="LeaderboardOverlay/CenterContainer/Panel/VBox/ButtonRow"]
+custom_minimum_size = Vector2(124, 40)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.25, 0.23, 0.2, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_lb_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_lb_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_lb_btn_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_lb_focus")
+text = "Tutup"
+
+[node name="MultiplayerOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Backdrop" type="ColorRect" parent="MultiplayerOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.07, 0.06, 0.58)
+
+[node name="CenterContainer" type="CenterContainer" parent="MultiplayerOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="MultiplayerOverlay/CenterContainer"]
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_lb_panel")
+
+[node name="VBox" type="VBoxContainer" parent="MultiplayerOverlay/CenterContainer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="MultiplayerOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 25
+text = "Multiplayer 1v1 (1 Menit)"
+horizontal_alignment = 1
+
+[node name="NameRow" type="HBoxContainer" parent="MultiplayerOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NameLabel" type="Label" parent="MultiplayerOverlay/CenterContainer/Panel/VBox/NameRow"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 16
+text = "Nama:"
+
+[node name="NameInput" type="LineEdit" parent="MultiplayerOverlay/CenterContainer/Panel/VBox/NameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_placeholder_color = Color(0.45, 0.42, 0.36, 1)
+theme_override_colors/caret_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_mp_input")
+theme_override_styles/focus = SubResource("StyleBoxFlat_mp_input")
+text = "Player"
+placeholder_text = "Nama kamu..."
+max_length = 32
+
+[node name="CreateButton" type="Button" parent="MultiplayerOverlay/CenterContainer/Panel/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.25, 0.23, 0.2, 1)
+theme_override_colors/font_disabled_color = Color(0.35, 0.33, 0.3, 1)
+theme_override_font_sizes/font_size = 17
+theme_override_styles/normal = SubResource("StyleBoxFlat_lb_accent_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_lb_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_lb_btn_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_mp_disabled")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_lb_focus")
+text = "Buat Room Baru"
+
+[node name="JoinRow" type="HBoxContainer" parent="MultiplayerOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RoomLabel" type="Label" parent="MultiplayerOverlay/CenterContainer/Panel/VBox/JoinRow"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 16
+text = "Kode Room:"
+
+[node name="RoomInput" type="LineEdit" parent="MultiplayerOverlay/CenterContainer/Panel/VBox/JoinRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_placeholder_color = Color(0.45, 0.42, 0.36, 1)
+theme_override_colors/caret_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_mp_input")
+theme_override_styles/focus = SubResource("StyleBoxFlat_mp_input")
+placeholder_text = "ABCD"
+max_length = 4
+
+[node name="JoinButton" type="Button" parent="MultiplayerOverlay/CenterContainer/Panel/VBox/JoinRow"]
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.25, 0.23, 0.2, 1)
+theme_override_colors/font_disabled_color = Color(0.35, 0.33, 0.3, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_lb_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_lb_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_lb_btn_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_mp_disabled")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_lb_focus")
+text = "Gabung"
+
+[node name="Separator" type="HSeparator" parent="MultiplayerOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+
+[node name="RoomCodeLabel" type="Label" parent="MultiplayerOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.11, 0.42, 0.48, 1)
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="MultiplayerOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.22, 0.2, 0.16, 1)
+theme_override_font_sizes/font_size = 16
+text = "Buat room atau masukkan kode 4 huruf temanmu!"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ButtonRow" type="HBoxContainer" parent="MultiplayerOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="CloseButton" type="Button" parent="MultiplayerOverlay/CenterContainer/Panel/VBox/ButtonRow"]
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.25, 0.23, 0.2, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_lb_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_lb_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_lb_btn_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_lb_focus")
+text = "Tutup"
 
 [node name="FadeOverlay" type="ColorRect" parent="."]
 layout_mode = 1

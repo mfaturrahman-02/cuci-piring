@@ -189,6 +189,92 @@ corner_radius_top_right = 20
 corner_radius_bottom_right = 20
 corner_radius_bottom_left = 20
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rc_panel"]
+content_margin_left = 22.0
+content_margin_top = 16.0
+content_margin_right = 22.0
+content_margin_bottom = 16.0
+bg_color = Color(0.9607843, 0.9372549, 0.8784314, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0, 0, 0, 0.3)
+shadow_size = 8
+shadow_offset = Vector2(0, 4)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rc_input"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(1, 0.99215686, 0.9607843, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rc_primary"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.36862746, 0.77254903, 0.83137256, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rc_disabled"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.8, 0.78, 0.72, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.35, 0.33, 0.3, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mp_hud"]
+content_margin_left = 16.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+bg_color = Color(0.23921569, 0.22352941, 0.18039216, 0.96)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+shadow_color = Color(0, 0, 0, 0.25)
+shadow_size = 4
+shadow_offset = Vector2(0, 3)
+
 [node name="Main" type="Control"]
 clip_contents = true
 layout_mode = 3
@@ -952,6 +1038,282 @@ mouse_filter = 2
 texture = ExtResource("8_sponge")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="RoundCompleteOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Backdrop" type="ColorRect" parent="RoundCompleteOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.07, 0.06, 0.58)
+
+[node name="CenterContainer" type="CenterContainer" parent="RoundCompleteOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="RoundCompleteOverlay/CenterContainer"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_rc_panel")
+
+[node name="VBox" type="VBoxContainer" parent="RoundCompleteOverlay/CenterContainer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 26
+text = "Ronde Selesai! Kinclong!"
+horizontal_alignment = 1
+
+[node name="SummaryLabel" type="Label" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.22, 0.2, 0.16, 1)
+theme_override_font_sizes/font_size = 18
+text = "Piring bersih: 6  |  Waktu: 1 detik"
+horizontal_alignment = 1
+
+[node name="NameRow" type="HBoxContainer" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NamePrompt" type="Label" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox/NameRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 16
+text = "Nama:"
+
+[node name="NameInput" type="LineEdit" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox/NameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_placeholder_color = Color(0.45, 0.42, 0.36, 1)
+theme_override_colors/caret_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_rc_input")
+theme_override_styles/focus = SubResource("StyleBoxFlat_rc_input")
+text = "Player"
+placeholder_text = "Masukkan nama..."
+max_length = 32
+
+[node name="ActionRow" type="HBoxContainer" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="SubmitButton" type="Button" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox/ActionRow"]
+custom_minimum_size = Vector2(148, 40)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.25, 0.23, 0.2, 1)
+theme_override_colors/font_disabled_color = Color(0.35, 0.33, 0.3, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_rc_primary")
+theme_override_styles/hover = SubResource("StyleBoxFlat_audio_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_audio_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_rc_disabled")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_audio_focus")
+text = "Kirim Skor"
+
+[node name="PlayAgainButton" type="Button" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox/ActionRow"]
+custom_minimum_size = Vector2(148, 40)
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.25, 0.23, 0.2, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_audio_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_audio_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_audio_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_audio_focus")
+text = "Main Lagi"
+
+[node name="FeedbackLabel" type="Label" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.28, 0.25, 0.2, 1)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+
+[node name="LeaderboardTitle" type="Label" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 18
+text = "Top 10 Leaderboard"
+horizontal_alignment = 1
+
+[node name="HeaderRow" type="HBoxContainer" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ColRank" type="Label" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox/HeaderRow"]
+custom_minimum_size = Vector2(44, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 14
+text = "#"
+horizontal_alignment = 1
+
+[node name="ColName" type="Label" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 14
+text = "Nama"
+
+[node name="ColPlates" type="Label" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox/HeaderRow"]
+custom_minimum_size = Vector2(108, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 14
+text = "Piring"
+horizontal_alignment = 2
+
+[node name="ColTime" type="Label" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox/HeaderRow"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 14
+text = "Waktu"
+horizontal_alignment = 2
+
+[node name="ScrollContainer" type="ScrollContainer" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox"]
+custom_minimum_size = Vector2(500, 190)
+layout_mode = 2
+
+[node name="RowsContainer" type="VBoxContainer" parent="RoundCompleteOverlay/CenterContainer/Panel/VBox/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="MultiplayerHUD" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -255.0
+offset_top = 20.0
+offset_right = 255.0
+offset_bottom = 70.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_mp_hud")
+
+[node name="HBox" type="HBoxContainer" parent="MultiplayerHUD"]
+layout_mode = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="TimerLabel" type="Label" parent="MultiplayerHUD/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9019608, 0.5019608, 1)
+theme_override_font_sizes/font_size = 24
+text = "01:00"
+
+[node name="MyScoreLabel" type="Label" parent="MultiplayerHUD/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.49803922, 0.84313726, 0.9019608, 1)
+theme_override_font_sizes/font_size = 20
+text = "Kamu: 0"
+
+[node name="OppScoreLabel" type="Label" parent="MultiplayerHUD/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.99215686, 0.9607843, 1)
+theme_override_font_sizes/font_size = 20
+text = "Lawan: 0"
+
+[node name="MultiplayerResultOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Backdrop" type="ColorRect" parent="MultiplayerResultOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.07, 0.06, 0.62)
+
+[node name="CenterContainer" type="CenterContainer" parent="MultiplayerResultOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="MultiplayerResultOverlay/CenterContainer"]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_rc_panel")
+
+[node name="VBox" type="VBoxContainer" parent="MultiplayerResultOverlay/CenterContainer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OutcomeLabel" type="Label" parent="MultiplayerResultOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_font_sizes/font_size = 30
+text = "KAMU MENANG!"
+horizontal_alignment = 1
+
+[node name="ScoresLabel" type="Label" parent="MultiplayerResultOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.22, 0.2, 0.16, 1)
+theme_override_font_sizes/font_size = 20
+text = "Kamu: 0  |  Lawan: 0"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="SavedNoteLabel" type="Label" parent="MultiplayerResultOverlay/CenterContainer/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 0.29, 0.24, 1)
+theme_override_font_sizes/font_size = 14
+text = "Skor otomatis disimpan ke Leaderboard (60 detik)."
+horizontal_alignment = 1
+
+[node name="BackLobbyButton" type="Button" parent="MultiplayerResultOverlay/CenterContainer/Panel/VBox"]
+custom_minimum_size = Vector2(200, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_hover_color = Color(0.12156863, 0.12156863, 0.12156863, 1)
+theme_override_colors/font_pressed_color = Color(0.25, 0.23, 0.2, 1)
+theme_override_font_sizes/font_size = 17
+theme_override_styles/normal = SubResource("StyleBoxFlat_rc_primary")
+theme_override_styles/hover = SubResource("StyleBoxFlat_audio_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_audio_pressed")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_audio_focus")
+text = "Kembali ke Lobby"
 
 [node name="Audio" type="Node" parent="."]
 

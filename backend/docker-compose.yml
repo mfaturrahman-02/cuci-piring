@@ -24,7 +24,7 @@ services:
     environment:
       PORT: "8080"
       DATABASE_URL: postgres://postgres:postgrespassword@db:5432/cuci_piring?sslmode=disable
-      ALLOWED_ORIGIN: https://mfaturrahman-02.github.io,http://localhost:8060
+      ALLOWED_ORIGIN: https://mfaturrahman-02.github.io,http://localhost:8060,http://127.0.0.1:8060
       AUTO_MIGRATE: "true"
     depends_on:
       db:

@@ -16,6 +16,7 @@ import (
 	"github.com/mfaturrahman-02/cuci-piring/backend/internal/database"
 	"github.com/mfaturrahman-02/cuci-piring/backend/internal/leaderboard"
 	"github.com/mfaturrahman-02/cuci-piring/backend/internal/score"
+	"github.com/mfaturrahman-02/cuci-piring/backend/internal/ws"
 )
 
 func main() {
@@ -43,8 +44,11 @@ func main() {
 		logger.Info("database schema verified")
 	}
 
-	scoreHandler := score.NewHandler(score.NewPostgresStore(pool), logger)
+	scoreStore := score.NewPostgresStore(pool)
+	scoreHandler := score.NewHandler(scoreStore, logger)
 	leaderboardHandler := leaderboard.NewHandler(leaderboard.NewPostgresStore(pool), logger)
+	wsHub := ws.NewHub(scoreStore, logger)
+	wsHandler := ws.NewHandler(wsHub, cfg.AllowedOrigins, logger)
 
 	handler := newRouter(
 		cfg.AllowedOrigins,
@@ -53,14 +57,15 @@ func main() {
 		},
 		scoreHandler,
 		leaderboardHandler,
+		wsHandler,
 	)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           handler,
-		ReadTimeout:       5 * time.Second,
-		ReadHeaderTimeout: 3 * time.Second,
-		WriteTimeout:      10 * time.Second,
+		ReadTimeout:       0, // Disabled so long-lived WebSocket connections are not dropped.
+		ReadHeaderTimeout: 5 * time.Second,
+		WriteTimeout:      0, // Disabled for WebSocket streaming; per-write timeouts live in ws.writePump.
 		IdleTimeout:       60 * time.Second,
 	}
 
@@ -99,6 +104,7 @@ func newRouter(
 	healthFn func(context.Context) error,
 	scoreH *score.Handler,
 	leaderboardH *leaderboard.Handler,
+	wsH *ws.Handler,
 ) http.Handler {
 	mux := http.NewServeMux()
 
@@ -120,6 +126,9 @@ func newRouter(
 	}
 	if leaderboardH != nil {
 		mux.HandleFunc("GET /api/leaderboard", leaderboardH.HandleList)
+	}
+	if wsH != nil {
+		mux.HandleFunc("GET /ws", wsH.HandleWS)
 	}
 
 	return corsMiddleware(allowedOrigins, mux)

@@ -10,7 +10,7 @@ import (
 
 func TestHealthz(t *testing.T) {
 	t.Run("healthy", func(t *testing.T) {
-		router := newRouter([]string{"https://mfaturrahman-02.github.io"}, func(context.Context) error { return nil }, nil, nil)
+		router := newRouter([]string{"https://mfaturrahman-02.github.io"}, func(context.Context) error { return nil }, nil, nil, nil)
 		req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
@@ -21,7 +21,7 @@ func TestHealthz(t *testing.T) {
 	})
 
 	t.Run("unhealthy", func(t *testing.T) {
-		router := newRouter([]string{"https://mfaturrahman-02.github.io"}, func(context.Context) error { return errors.New("db down") }, nil, nil)
+		router := newRouter([]string{"https://mfaturrahman-02.github.io"}, func(context.Context) error { return errors.New("db down") }, nil, nil, nil)
 		req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
@@ -34,7 +34,7 @@ func TestHealthz(t *testing.T) {
 
 func TestCORSMiddleware(t *testing.T) {
 	allowed := []string{"https://mfaturrahman-02.github.io", "http://localhost:8060"}
-	router := newRouter(allowed, func(context.Context) error { return nil }, nil, nil)
+	router := newRouter(allowed, func(context.Context) error { return nil }, nil, nil, nil)
 
 	t.Run("allowed origin preflight", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodOptions, "/api/score", nil)

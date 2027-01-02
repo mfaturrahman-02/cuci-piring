@@ -60,6 +60,26 @@ enum WashPhase {
 @onready var bgm_button: Button = $AudioControls/BgmButton
 @onready var sfx_button: Button = $AudioControls/SfxButton
 
+# Referensi popup ronde selesai & leaderboard
+@onready var round_overlay: Control = $RoundCompleteOverlay
+@onready var round_summary_label: Label = $RoundCompleteOverlay/CenterContainer/Panel/VBox/SummaryLabel
+@onready var name_input: LineEdit = $RoundCompleteOverlay/CenterContainer/Panel/VBox/NameRow/NameInput
+@onready var submit_button: Button = $RoundCompleteOverlay/CenterContainer/Panel/VBox/ActionRow/SubmitButton
+@onready var play_again_button: Button = $RoundCompleteOverlay/CenterContainer/Panel/VBox/ActionRow/PlayAgainButton
+@onready var round_feedback_label: Label = $RoundCompleteOverlay/CenterContainer/Panel/VBox/FeedbackLabel
+@onready var round_lb_rows: VBoxContainer = $RoundCompleteOverlay/CenterContainer/Panel/VBox/ScrollContainer/RowsContainer
+
+# Referensi HUD & overlay hasil untuk mode Multiplayer 1v1 (60 detik)
+@onready var mp_hud: PanelContainer = $MultiplayerHUD
+@onready var mp_timer_label: Label = $MultiplayerHUD/HBox/TimerLabel
+@onready var mp_my_score_label: Label = $MultiplayerHUD/HBox/MyScoreLabel
+@onready var mp_opp_score_label: Label = $MultiplayerHUD/HBox/OppScoreLabel
+@onready var mp_result_overlay: Control = $MultiplayerResultOverlay
+@onready var mp_outcome_label: Label = $MultiplayerResultOverlay/CenterContainer/Panel/VBox/OutcomeLabel
+@onready var mp_scores_label: Label = $MultiplayerResultOverlay/CenterContainer/Panel/VBox/ScoresLabel
+@onready var mp_saved_note_label: Label = $MultiplayerResultOverlay/CenterContainer/Panel/VBox/SavedNoteLabel
+@onready var mp_back_lobby_button: Button = $MultiplayerResultOverlay/CenterContainer/Panel/VBox/BackLobbyButton
+
 # Preload seluruh aset sprite piring
 const TEX_DIRTY: Texture2D = preload("res://assets/plate_dirty.png")
 const TEX_SOAPY: Texture2D = preload("res://assets/plate_soapy.png")
@@ -85,6 +105,17 @@ var clean_count: int = 0
 var is_resetting: bool = false # Mengunci input saat animasi transisi piring / rak
 var sfx_muted: bool = false
 var soap_on_cooldown: bool = false
+
+# State waktu ronde & popup kirim skor / leaderboard
+var round_start_time: int = 0
+var round_duration_sec: int = 1
+var is_round_popup_open: bool = false
+var is_submitting_score: bool = false
+var score_already_submitted: bool = false
+var last_submitted_id: int = -1
+var is_multiplayer_mode: bool = false
+var mp_remaining_sec: int = 60
+var mp_round_over: bool = false
 
 # Progres tiap fase aktif
 var scrap_nodes: Array[TextureRect] = []
@@ -176,6 +207,19 @@ func _ready() -> void:
 	menu_button.pressed.connect(_on_menu_button_pressed)
 	bgm_button.toggled.connect(_on_bgm_button_toggled)
 	sfx_button.toggled.connect(_on_sfx_button_toggled)
+	submit_button.pressed.connect(_on_submit_score_pressed)
+	play_again_button.pressed.connect(_on_play_again_pressed)
+	mp_back_lobby_button.pressed.connect(_on_menu_button_pressed)
+	name_input.text_submitted.connect(func(_text: String) -> void: _on_submit_score_pressed())
+
+	var api := _get_api_client()
+	if api != null:
+		if not api.score_submitted.is_connected(_on_score_submitted):
+			api.score_submitted.connect(_on_score_submitted)
+		if not api.leaderboard_loaded.is_connected(_on_leaderboard_loaded):
+			api.leaderboard_loaded.connect(_on_leaderboard_loaded)
+
+	round_start_time = Time.get_ticks_msec()
 
 	if bgm_player != null:
 		if bgm_player.stream is AudioStreamMP3:
@@ -183,10 +227,41 @@ func _ready() -> void:
 		if bgm_player.stream != null and not bgm_player.playing:
 			bgm_player.play()
 
-	_enter_prep_soap()
+	var ws := _get_ws_client()
+	is_multiplayer_mode = ws != null and bool(ws.is_multiplayer)
+	if is_multiplayer_mode:
+		if not ws.state_updated.is_connected(_on_mp_state_updated):
+			ws.state_updated.connect(_on_mp_state_updated)
+		if not ws.round_ended.is_connected(_on_mp_round_ended):
+			ws.round_ended.connect(_on_mp_round_ended)
+		if not ws.disconnected.is_connected(_on_mp_disconnected):
+			ws.disconnected.connect(_on_mp_disconnected)
+		score_label.visible = false
+		mp_hud.visible = true
+		mp_remaining_sec = int(ws.round_duration_sec)
+		_refresh_mp_hud(mp_remaining_sec, ws.latest_players)
+		soap_ready = true
+		_start_plate_cycle()
+	else:
+		mp_hud.visible = false
+		_enter_prep_soap()
 
 func _exit_tree() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var api := _get_api_client()
+	if api != null:
+		if api.score_submitted.is_connected(_on_score_submitted):
+			api.score_submitted.disconnect(_on_score_submitted)
+		if api.leaderboard_loaded.is_connected(_on_leaderboard_loaded):
+			api.leaderboard_loaded.disconnect(_on_leaderboard_loaded)
+	var ws := _get_ws_client()
+	if ws != null:
+		if ws.state_updated.is_connected(_on_mp_state_updated):
+			ws.state_updated.disconnect(_on_mp_state_updated)
+		if ws.round_ended.is_connected(_on_mp_round_ended):
+			ws.round_ended.disconnect(_on_mp_round_ended)
+		if ws.disconnected.is_connected(_on_mp_disconnected):
+			ws.disconnected.disconnect(_on_mp_disconnected)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_MOUSE_ENTER:
@@ -199,7 +274,7 @@ func _notification(what: int) -> void:
 # --- Pemrosesan Input Drag, Usap, & Geser ---
 
 func _input(event: InputEvent) -> void:
-	if is_resetting:
+	if is_resetting or is_round_popup_open:
 		return
 
 	if event is InputEventMouseButton:
@@ -399,6 +474,11 @@ func _process(delta: float) -> void:
 	_update_sponge_cursor(delta)
 
 func _update_sponge_cursor(delta: float) -> void:
+	if is_round_popup_open:
+		if sponge_cursor.visible:
+			sponge_cursor.visible = false
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		return
 	if not mouse_inside_window:
 		if sponge_cursor.visible:
 			sponge_cursor.visible = false
@@ -706,7 +786,11 @@ func _complete_place_rack() -> void:
 	_emit_particles_at(sparkle_particles, target_center)
 	_spawn_floating_text("+1 Bersih!", target_center + Vector2(0.0, -45.0), Color("#FFE680"))
 
-	if rack_filled_count >= rack_slots.size():
+	if is_multiplayer_mode:
+		_shake_dish_rack()
+		_enter_dry_rack()
+		is_resetting = false
+	elif rack_filled_count >= rack_slots.size():
 		_shake_dish_rack()
 		_enter_dry_rack()
 		is_resetting = false
@@ -728,9 +812,10 @@ func _enter_dry_rack() -> void:
 	_tween_dirt_bar(0.0, 0.10)
 
 func _advance_dry_rack(dist: float, pos: Vector2) -> void:
-	dry_accum = minf(DRY_DISTANCE_NEEDED, dry_accum + dist)
+	var dry_target := 220.0 if is_multiplayer_mode else DRY_DISTANCE_NEEDED
+	dry_accum = minf(dry_target, dry_accum + dist)
 	dry_sparkle_accum += dist
-	_set_bar_instant(100.0 * (dry_accum / DRY_DISTANCE_NEEDED))
+	_set_bar_instant(100.0 * (dry_accum / dry_target))
 
 	if dry_sparkle_accum >= 110.0:
 		dry_sparkle_accum = 0.0
@@ -740,7 +825,7 @@ func _advance_dry_rack(dist: float, pos: Vector2) -> void:
 		dry_sfx_cd = 0.20
 		_play_sfx(sfx_scrub, 1.22, 1.34)
 
-	if dry_accum >= DRY_DISTANCE_NEEDED:
+	if dry_accum >= dry_target:
 		_complete_dry_rack()
 
 func _complete_dry_rack() -> void:
@@ -755,9 +840,17 @@ func _complete_dry_rack() -> void:
 	_spawn_floating_text("Kering & Kinclong!", dish_rack.global_position + Vector2(dish_rack.size.x * 0.45, 8.0), Color("#FFE680"))
 
 	await _clear_rack_animated()
-	await _drop_next_dirty_plate()
-	_start_plate_cycle()
-	is_resetting = false
+	if is_multiplayer_mode:
+		var ws := _get_ws_client()
+		if ws != null and not mp_round_over:
+			ws.send_plate_done()
+		if not mp_round_over:
+			await _drop_next_dirty_plate()
+			_start_plate_cycle()
+			is_resetting = false
+	else:
+		round_duration_sec = maxi(1, int((Time.get_ticks_msec() - round_start_time) / 1000.0))
+		_open_round_complete_overlay()
 
 # --- Interaksi Botol Sabun ---
 
@@ -1203,6 +1296,9 @@ func _play_sfx(player: AudioStreamPlayer, min_pitch: float = 0.94, max_pitch: fl
 
 func _on_menu_button_pressed() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var ws := _get_ws_client()
+	if ws != null and ws.is_multiplayer:
+		ws.leave_room()
 	get_tree().change_scene_to_file("res://menu.tscn")
 
 func _on_bgm_button_toggled(toggled_on: bool) -> void:
@@ -1213,3 +1309,229 @@ func _on_bgm_button_toggled(toggled_on: bool) -> void:
 func _on_sfx_button_toggled(toggled_on: bool) -> void:
 	sfx_muted = toggled_on
 	sfx_button.text = "SFX: OFF" if toggled_on else "SFX: ON"
+
+# --- Popup Ronde Selesai & Leaderboard Backend ---
+
+func _open_round_complete_overlay() -> void:
+	is_round_popup_open = true
+	is_submitting_score = false
+	score_already_submitted = false
+	last_submitted_id = -1
+	sponge_cursor.visible = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+	var api := _get_api_client()
+	round_summary_label.text = "Piring bersih: %d  |  Waktu: %d detik" % [clean_count, round_duration_sec]
+	name_input.text = str(api.last_player_name) if api != null else "Player"
+	name_input.editable = true
+	submit_button.disabled = false
+	submit_button.text = "Kirim Skor"
+	round_feedback_label.text = "Memuat Top 10 Leaderboard..."
+	_clear_round_lb_rows()
+	round_overlay.visible = true
+
+	if api != null:
+		api.fetch_leaderboard(10)
+	else:
+		round_feedback_label.text = "Server sedang offline / gagal memuat leaderboard."
+
+func _on_submit_score_pressed() -> void:
+	if not is_round_popup_open or is_submitting_score or score_already_submitted:
+		return
+	var trimmed_name := name_input.text.strip_edges()
+	if trimmed_name.is_empty():
+		trimmed_name = "Player"
+	if trimmed_name.length() > 32:
+		trimmed_name = trimmed_name.left(32)
+	name_input.text = trimmed_name
+
+	var api := _get_api_client()
+	if api == null:
+		round_feedback_label.text = "Server sedang offline. Coba lagi atau Main Lagi."
+		return
+
+	is_submitting_score = true
+	submit_button.disabled = true
+	submit_button.text = "Mengirim..."
+	name_input.editable = false
+	round_feedback_label.text = "Mengirim skor ke server..."
+	api.submit_score(trimmed_name, clean_count, round_duration_sec)
+
+func _on_score_submitted(success: bool, data: Dictionary) -> void:
+	if not is_round_popup_open:
+		return
+	is_submitting_score = false
+	if success:
+		score_already_submitted = true
+		last_submitted_id = int(data.get("id", -1))
+		submit_button.text = "Terkirim!"
+		submit_button.disabled = true
+		round_feedback_label.text = "Skor berhasil disimpan! Memperbarui leaderboard..."
+		var api := _get_api_client()
+		if api != null:
+			api.fetch_leaderboard(10)
+	else:
+		submit_button.text = "Kirim Skor"
+		submit_button.disabled = false
+		name_input.editable = true
+		round_feedback_label.text = "Gagal mengirim skor (server offline/timeout). Coba lagi atau Main Lagi."
+
+func _on_leaderboard_loaded(success: bool, entries: Array) -> void:
+	if not is_round_popup_open:
+		return
+	_clear_round_lb_rows()
+	if not success:
+		if score_already_submitted:
+			round_feedback_label.text = "Skor tersimpan, namun gagal memuat leaderboard."
+		else:
+			round_feedback_label.text = "Server sedang offline / gagal memuat leaderboard."
+		return
+
+	if entries.is_empty():
+		if not score_already_submitted:
+			round_feedback_label.text = "Belum ada skor tersimpan. Jadilah yang pertama!"
+		else:
+			round_feedback_label.text = "Skor berhasil disimpan!"
+		return
+
+	if score_already_submitted:
+		round_feedback_label.text = "Skor berhasil disimpan! Top %d ditampilkan." % entries.size()
+	else:
+		round_feedback_label.text = "Kirim skormu untuk masuk Top 10!"
+
+	for i in range(entries.size()):
+		var item: Variant = entries[i]
+		if not (item is Dictionary):
+			continue
+		var entry := item as Dictionary
+		var row_id := int(entry.get("id", -1))
+		var is_mine := last_submitted_id >= 0 and row_id == last_submitted_id
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+
+		var rank_val := int(entry.get("rank", i + 1))
+		var name_val := str(entry.get("player_name", "Player"))
+		var plates_val := int(entry.get("clean_count", 0))
+		var time_val := int(entry.get("duration_sec", 0))
+
+		var col_color := Color("#1B6B7A") if is_mine else Color("#1F1F1F")
+		row.add_child(_make_round_lb_cell(str(rank_val), 44.0, HORIZONTAL_ALIGNMENT_CENTER, false, col_color))
+		row.add_child(_make_round_lb_cell(name_val, 0.0, HORIZONTAL_ALIGNMENT_LEFT, true, col_color))
+		row.add_child(_make_round_lb_cell("%d piring" % plates_val, 108.0, HORIZONTAL_ALIGNMENT_RIGHT, false, col_color))
+		row.add_child(_make_round_lb_cell("%d dtk" % time_val, 96.0, HORIZONTAL_ALIGNMENT_RIGHT, false, col_color))
+		round_lb_rows.add_child(row)
+
+func _make_round_lb_cell(text_val: String, min_w: float, align: HorizontalAlignment, expand: bool, color: Color) -> Label:
+	var lbl := Label.new()
+	lbl.text = text_val
+	lbl.horizontal_alignment = align
+	lbl.clip_text = true
+	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_font_size_override("font_size", 14)
+	if min_w > 0.0:
+		lbl.custom_minimum_size = Vector2(min_w, 0.0)
+	if expand:
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return lbl
+
+func _clear_round_lb_rows() -> void:
+	for child in round_lb_rows.get_children():
+		child.queue_free()
+
+func _on_play_again_pressed() -> void:
+	round_overlay.visible = false
+	is_round_popup_open = false
+	is_submitting_score = false
+	score_already_submitted = false
+	clean_count = 0
+	plates_started = 0
+	rack_filled_count = 0
+	round_start_time = Time.get_ticks_msec()
+	score_label.text = "Piring bersih: 0"
+	await _drop_next_dirty_plate()
+	_start_plate_cycle()
+	is_resetting = false
+
+func _get_api_client() -> Node:
+	return get_node_or_null("/root/ApiClient")
+
+func _get_ws_client() -> Node:
+	return get_node_or_null("/root/WsClient")
+
+# --- Multiplayer 1v1 (Server Authoritative 60 Detik) ---
+
+func _refresh_mp_hud(remaining_sec: int, players: Array) -> void:
+	var mins := int(maxi(0, remaining_sec) / 60)
+	var secs := maxi(0, remaining_sec) % 60
+	mp_timer_label.text = "%02d:%02d" % [mins, secs]
+
+	var ws := _get_ws_client()
+	var my_name := str(ws.local_player_name) if ws != null else "Kamu"
+	var my_score := 0
+	var opp_name := "Lawan"
+	var opp_score := 0
+	var found_me := false
+
+	for p in players:
+		if not (p is Dictionary):
+			continue
+		var d := p as Dictionary
+		var p_name := str(d.get("name", "Player"))
+		var p_score := int(d.get("score", 0))
+		if not found_me and p_name == my_name:
+			my_score = p_score
+			found_me = true
+		else:
+			opp_name = p_name
+			opp_score = p_score
+
+	mp_my_score_label.text = "%s: %d" % [my_name, my_score]
+	mp_opp_score_label.text = "%s: %d" % [opp_name, opp_score]
+
+func _on_mp_state_updated(remaining_sec: int, players: Array) -> void:
+	if not is_multiplayer_mode or mp_round_over:
+		return
+	mp_remaining_sec = remaining_sec
+	_refresh_mp_hud(remaining_sec, players)
+
+func _on_mp_round_ended(winner: String, is_draw: bool, players: Array) -> void:
+	if not is_multiplayer_mode:
+		return
+	mp_round_over = true
+	is_resetting = true
+	is_round_popup_open = true
+	sponge_cursor.visible = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	_refresh_mp_hud(0, players)
+
+	var ws := _get_ws_client()
+	var my_name := str(ws.local_player_name) if ws != null else ""
+	if is_draw:
+		mp_outcome_label.text = "HASIL SERI!"
+	elif winner == my_name:
+		mp_outcome_label.text = "KAMU MENANG!"
+	else:
+		mp_outcome_label.text = "KAMU KALAH!"
+
+	var lines: Array[String] = []
+	for p in players:
+		if p is Dictionary:
+			var d := p as Dictionary
+			lines.append("%s: %d piring" % [str(d.get("name", "Player")), int(d.get("score", 0))])
+	mp_scores_label.text = "  |  ".join(lines)
+	mp_saved_note_label.text = "Skor otomatis disimpan ke Leaderboard (60 detik)."
+	mp_result_overlay.visible = true
+
+func _on_mp_disconnected(reason: String) -> void:
+	if not is_multiplayer_mode or mp_round_over:
+		return
+	mp_round_over = true
+	is_resetting = true
+	is_round_popup_open = true
+	sponge_cursor.visible = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	mp_outcome_label.text = "KONEKSI TERPUTUS"
+	mp_scores_label.text = reason
+	mp_saved_note_label.text = "Silakan kembali ke lobby untuk bermain lagi."
+	mp_result_overlay.visible = true

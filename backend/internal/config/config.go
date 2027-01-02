@@ -9,7 +9,7 @@ import (
 
 const (
 	defaultPort          = "8080"
-	defaultAllowedOrigin = "https://mfaturrahman-02.github.io"
+	defaultAllowedOrigin = "https://mfaturrahman-02.github.io,http://localhost:8060,http://127.0.0.1:8060"
 )
 
 // Config holds runtime configuration loaded from environment variables.
